@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Grow Attack Helper</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f4f5f7, #121418);
+    --panel: light-dark(#ffffff, #1b1e24);
+    --panel-2: light-dark(#eef0f3, #242830);
+    --text: light-dark(#1b1e24, #e8eaee);
+    --muted: light-dark(#5d6470, #9aa1ad);
+    --line: light-dark(#d9dde3, #333844);
+    --accent: light-dark(#5b3fd1, #a48bff);
+    --good: light-dark(#127a3e, #4fd08a);
+    --good-bg: light-dark(#e3f6ea, #16301f);
+    --warn: light-dark(#9a5a00, #f0b45a);
+    --warn-bg: light-dark(#fdf1de, #33270f);
+    --bad: light-dark(#b42318, #ff7a6e);
+    --bad-bg: light-dark(#fde7e5, #3a1a17);
+    --star: light-dark(#b7791f, #ffd166);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+    padding: .6rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 1.5rem; margin: 0 auto 0 0; }
+  main { max-width: 960px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+  h2 { font-size: 1.2rem; margin: 0; }
+  .sec-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
+  .sec-head .grow { margin-right: auto; }
+  .muted { color: var(--muted); }
+  .hint { color: var(--muted); font-size: .85rem; margin: 0 0 .75rem; }
+  button {
+    font: inherit; color: inherit; cursor: pointer;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .75rem;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: light-dark(#fff, #121418); border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type=search], input[type=text], textarea, select {
+    font: inherit; color: inherit; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: .4rem .6rem;
+  }
+
+  /* Project banner */
+  .banner {
+    display: flex; align-items: center; justify-content: center; gap: .75rem;
+    padding: .35rem 1rem; font-size: .85rem; background: var(--panel-2); border-bottom: 1px solid var(--line);
+  }
+  .banner a { color: var(--accent); }
+  .banner button { padding: 0 .45rem; border: none; background: none; color: var(--muted); }
+
+  /* Slots */
+  .stats { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: .75rem; }
+  .stat b { display: block; font-size: 1.4rem; }
+  .stat span { color: var(--muted); font-size: .8rem; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; }
+  .slot {
+    border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem; min-height: 64px;
+    background: var(--panel-2); position: relative;
+  }
+  .slot.empty { display: grid; place-items: center; color: var(--muted); font-size: .85rem; background: transparent; border-style: dashed; }
+  .slot.combo { border-style: dashed; border-color: var(--accent); }
+  .slot .label { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+  .slot .name { font-weight: 600; }
+  .slot .dmg { color: var(--muted); font-size: .85rem; }
+  .slot .x {
+    position: absolute; top: 4px; right: 4px; padding: 0 .4rem; line-height: 1.4;
+    background: transparent; border: none; color: var(--muted);
+  }
+
+  /* Fusions */
+  .fusions { display: grid; gap: .5rem; margin-top: .75rem; }
+  .fusion { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: space-between;
+    border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; }
+
+  /* Badges */
+  .badge { display: inline-block; font-size: .78rem; font-weight: 600; padding: .1rem .45rem; border-radius: 999px; }
+  .badge.best { background: var(--good-bg); color: var(--good); }
+  .badge.good { background: var(--good-bg); color: var(--good); font-weight: 500; }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .badge.bad { background: var(--bad-bg); color: var(--bad); }
+  .tag { display: inline-block; font-size: .68rem; font-weight: 600; padding: 0 .35rem; border-radius: 4px; vertical-align: middle;
+    border: 1px solid var(--line); color: var(--muted); }
+  .tag.def { color: var(--accent); border-color: var(--accent); }
+  .tag.op { color: var(--star); border-color: var(--star); }
+  .tag.need { color: var(--warn); border-color: var(--warn); }
+
+
+  /* Plans */
+  .plan { border: 1px solid var(--line); border-radius: 8px; padding: .75rem; }
+  .plan + .plan, details.alts { margin-top: .5rem; }
+  .plan.top { border-color: var(--good); }
+  .plan-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: .5rem; }
+  .plan-head b { font-size: 1.25rem; }
+  .finals { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .5rem; }
+  .final { background: var(--panel-2); border-radius: 8px; padding: .5rem .6rem; }
+  ul.tree { list-style: none; margin: 0; padding-left: 1rem; border-left: 1px solid var(--line); }
+  .final > ul.tree { padding-left: 0; border: none; }
+  ul.tree li { margin: .1rem 0; }
+  .node { font-size: .9rem; }
+  .node.root { font-weight: 600; }
+  .node.owned { color: var(--good); }
+  .node.need { color: var(--warn); }
+  .node .p { color: var(--muted); font-size: .8rem; }
+  .steps { margin: .6rem 0 0; font-size: .88rem; }
+  .chip { display: inline-block; padding: .05rem .5rem; margin: .1rem; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: .82rem; }
+  details > summary { cursor: pointer; color: var(--muted); }
+
+  /* Pool */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: .5rem; }
+  .card { position: relative; display: flex; }
+  .card > .pick {
+    flex: 1; text-align: left; display: grid; gap: .2rem; align-content: start;
+    padding: .6rem .7rem; border-radius: 8px; min-height: 92px;
+  }
+  .card.best > .pick { border-color: var(--good); border-width: 2px; }
+  .card .c-top { display: flex; justify-content: space-between; gap: .5rem; padding-right: 1.2rem; }
+  .card .c-name { font-weight: 600; }
+  .card .c-dmg { color: var(--muted); }
+  .card .c-meta { color: var(--muted); font-size: .78rem; }
+  .card .hide {
+    position: absolute; top: 4px; right: 4px; padding: 0 .4rem; line-height: 1.4;
+    background: transparent; border: none; color: var(--muted); font-size: .8rem;
+  }
+  .warnbox { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .75rem; font-size: .9rem; }
+
+  /* Dialogs */
+  dialog {
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    width: min(640px, calc(100vw - 2rem)); padding: 1.25rem;
+  }
+  dialog::backdrop { background: rgb(0 0 0 / .5); }
+  dialog h2 { margin-bottom: 1rem; }
+  dialog .row { display: flex; align-items: center; gap: .75rem; margin: .75rem 0; flex-wrap: wrap; }
+  dialog .buttons { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1rem; }
+  dialog .buttons .left { margin-right: auto; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 .75rem; padding: .5rem 1rem .75rem; }
+  legend { font-weight: 600; padding: 0 .3rem; }
+  fieldset .row { margin: .5rem 0; }
+  fieldset .hint { margin: .25rem 0 .5rem; }
+  .prog { display: grid; gap: .3rem; }
+  .prog label { display: flex; gap: .5rem; align-items: baseline; }
+  .prog .gives { color: var(--muted); font-size: .82rem; }
+  .indent { padding-left: 1.6rem; }
+  .abs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .5rem; }
+  .abs-grid label { display: grid; gap: .15rem; font-size: .82rem; color: var(--muted); }
+  .abs-grid input { width: 100%; }
+  input[type=number] { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .3rem .5rem; }
+  [hidden] { display: none !important; }
+  textarea { width: 100%; min-height: 45vh; font-family: ui-monospace, Consolas, monospace; font-size: .88rem; resize: vertical; }
+  .error { color: var(--bad); font-size: .88rem; white-space: pre-line; }
+  code { background: var(--panel-2); padding: 0 .3rem; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="banner" class="banner" hidden>
+  <span>Grow Attack Helper is open source: <a href="https://github.com/rikrose/grow-attack-helper" target="_blank" rel="noopener">source and downloads on GitHub</a></span>
+  <button id="bannerClose" type="button" title="Hide this banner" aria-label="Hide this banner">✕</button>
+</div>
+<header>
+  <h1>Grow Attack Helper</h1>
+  <button id="undoBtn" type="button" title="Undo last action">Undo</button>
+  <button id="libBtn" type="button">Attacks</button>
+  <button id="settingsBtn" type="button">Settings</button>
+</header>
+
+<main>
+  <section aria-labelledby="slotsTitle">
+    <div class="sec-head">
+      <h2 id="slotsTitle" class="grow">Your slots</h2>
+      <button id="newRunBtn" type="button">New run</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="curDmg">0%</b><span>Current total</span></div>
+      <div class="stat"><b id="bestDmg">–</b><span>Best reachable total</span></div>
+      <div class="stat"><b id="capacity">0 / 5</b><span>Slots used</span></div>
+    </div>
+    <div id="slots" class="slots"></div>
+    <div id="fusions" class="fusions"></div>
+  </section>
+
+  <section aria-labelledby="planTitle">
+    <div class="sec-head"><h2 id="planTitle">Best target</h2></div>
+    <div id="plans"></div>
+  </section>
+
+  <section aria-labelledby="poolTitle">
+    <div class="sec-head">
+      <h2 id="poolTitle" class="grow">Choose an attack</h2>
+      <input id="filter" type="search" placeholder="Filter…" aria-label="Filter attacks">
+    </div>
+    <p class="hint">At the end of a level, tap the attack you actually picked. Cards are ranked by the best total you can still reach after taking them.</p>
+    <div id="poolWarn"></div>
+    <div id="pool" class="grid"></div>
+    <details id="hiddenBox" style="margin-top:.75rem">
+      <summary>Hidden attacks (<span id="hiddenCount">0</span>)</summary>
+      <p class="hint">Hidden attacks are treated as unavailable for this run.</p>
+      <div id="hiddenList"></div>
+    </details>
+    <details id="lockedBox" style="margin-top:.5rem">
+      <summary>Not unlocked yet (<span id="lockedCount">0</span>)</summary>
+      <p class="hint">These attacks unlock when you beat a boss. Set your progress in Settings.</p>
+      <div id="lockedList"></div>
+    </details>
+  </section>
+</main>
+
+<dialog id="settingsDlg" closedby="any">
+  <h2>Settings</h2>
+  <p class="hint">More options show up here as you tick your progress, in the same order the game unlocks them.</p>
+
+  <fieldset>
+    <legend>Attack slots</legend>
+    <div class="row">
+      <label for="atkSlotsSel">Slots bought in the shop</label>
+      <select id="atkSlotsSel">
+        <option value="2">2 (start)</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5 (max)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="premiumChk"> Premium attack slot (+1, paid)</label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Progress</legend>
+    <p class="hint">Bosses you have beaten at least once. An attack is offered only after its boss is beaten.</p>
+    <div id="progList" class="prog"></div>
+  </fieldset>
+
+  <fieldset data-req="tardigrade">
+    <legend>Endergy upgrades</legend>
+    <div class="row">
+      <label><input type="checkbox" id="opChk"> Overpowered Attack (Endergy page 50)</label>
+    </div>
+    <div class="indent" data-req="tardigrade" data-show="opChk">
+      <div class="row">
+        <label for="opSel">Today's boosted fusion</label>
+        <select id="opSel"></select>
+      </div>
+      <p class="hint" id="opHint"></p>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="comboChk"> Fusion Slot (Endergy page 150)</label>
+    </div>
+    <div class="indent" data-show="comboChk">
+      <div class="row">
+        <label for="comboName">Name for that slot</label>
+        <input id="comboName" type="text" maxlength="30">
+      </div>
+      <p class="hint">This slot never attacks. It takes your next attack when all other slots are full, so you can still fuse.</p>
+    </div>
+  </fieldset>
+
+  <fieldset data-req="dev6">
+    <legend>Metacoin upgrades</legend>
+    <div class="row">
+      <label for="balanceSel">Balance Alteration</label>
+      <select id="balanceSel">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2" data-req="dev12">2</option>
+      </select>
+    </div>
+    <p class="hint">Multiplies fusion damage: most fusions ×2 per level (×2, ×4). Armed Nef, Astral Clone, Vortex, Knock and Maelstrom get ×3 per level (×3, ×9). Cosmic Nova does not change. Level 2 needs the Developer in Hell 12.</p>
+  </fieldset>
+
+  <fieldset data-req="hell">
+    <legend>Speedrun</legend>
+    <div class="row">
+      <label><input type="checkbox" id="speedrunChk"> This is a speedrun</label>
+    </div>
+    <p class="hint">Speedruns always use Balance Alteration level 2.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Absolute</legend>
+    <div class="row">
+      <label><input type="checkbox" id="absChk"> Absolute unlocked (after Last Stand or Ascension)</label>
+    </div>
+    <div data-show="absChk">
+      <p class="hint">Attack-slot bonus from your Absolute tree, per slot (max 100%). The premium slot gets no bonus. Slots count from the left, in the order the game fills them.</p>
+      <div id="absGrid" class="abs-grid"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Planner</legend>
+    <div class="row">
+      <label><input type="checkbox" id="defChk"> Aim for exactly one defensive attack</label>
+    </div>
+    <div class="row">
+      <label for="pointSel">Point attacks count for</label>
+      <select id="pointSel">
+        <option value="1">100% (same as area)</option>
+        <option value="0.9">90%</option>
+        <option value="0.75">75%</option>
+        <option value="0.6">60%</option>
+        <option value="0.5">50%</option>
+      </select>
+    </div>
+    <p class="hint">Area attacks hit several enemies at once, so the app ranks point attacks lower by this amount. Totals shown are always full damage.</p>
+  </fieldset>
+  <div class="buttons"><button type="button" class="primary" data-close>Done</button></div>
+</dialog>
+
+<dialog id="libDlg" closedby="any">
+  <h2>Attacks</h2>
+  <p class="hint">
+    One attack per line: <code>Name damage</code>. For a fusion, add <code>= Part + Part</code>.
+    After the damage, add <code>defensive</code> and/or <code>point</code> (single-target) where they apply.
+    Lines that start with <code>#</code> are ignored. Examples:<br>
+    <code>Breath 100</code> · <code>Projectile 100 point</code> · <code>Knock 50 defensive = Bounce + Pulse</code>
+  </p>
+  <textarea id="libText" spellcheck="false" aria-label="Attack list"></textarea>
+  <div id="libError" class="error" role="alert"></div>
+  <div class="buttons">
+    <button type="button" class="left" id="libSample">Restore game defaults</button>
+    <button type="button" data-close>Cancel</button>
+    <button type="button" class="primary" id="libSave">Save</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+// Set to false to never show the GitHub banner at the top of the page.
+// (Clicking its ✕ also hides it for good in this browser.)
+const SHOW_BANNER = true;
+
+// ---------- Storage ----------
+const KEYS = {
+  banner: "grow.bannerHidden.v1",
+  settings: "grow.settings.v1",
+  library: "grow.library.v2",     // only present when the user has edited the attack list
+  modifiers: "grow.modifiers.v1",
+  run: "grow.run.v1",
+};
+
+// ---------- Game data ----------
+// Base values as the game lists them, before any multipliers.
+// baseDamage is a percentage of the player's damage figure.
+// Optional flags (on attacks and fusions):
+//   defensive: true  protects the player; a loadout should hold one of these
+//   point: true      hits a single enemy; without it the attack is an area attack
+// The flags are on the attack itself: a fusion does not take them from its parts.
+// Damage values and recipes are the game's own (scripts/game_manager.gd: all_attacks, attack_fusions).
+// Game data that the attack-list editor does not change (looked up by name, see GAME_META):
+//   unlock: the PROGRESS step that makes a base attack available
+//   stats:  major stats a fusion needs before the game offers it
+const ATTACKS = [
+  { name: "Projectile",  baseDamage: 100, point: true },
+  { name: "Aura",        baseDamage: 20 },
+  { name: "Clone",       baseDamage: 250 },
+  { name: "Bounce",      baseDamage: 100, unlock: "tank" },
+  { name: "Orbit",       baseDamage: 100 },
+  { name: "Breath",      baseDamage: 100 },
+  { name: "Tentacle",    baseDamage: 80, unlock: "dna" },
+  { name: "Tail",        baseDamage: 120 },
+  { name: "Wings",       baseDamage: 120 },
+  { name: "Rapid Fire",  baseDamage: 50, point: true },
+  { name: "Pulse",       baseDamage: 100, unlock: "titan" },
+  { name: "Ring",        baseDamage: 150, unlock: "jupiter" },
+  { name: "Sharp Shot",  baseDamage: 65, point: true, unlock: "corvette" },
+  { name: "Fleet",       baseDamage: 220, unlock: "carrier" },
+  { name: "Ray",         baseDamage: 50, unlock: "sun" },
+  { name: "Gravitation", baseDamage: 15, unlock: "blackhole" },
+  { name: "Cosmic",      baseDamage: 100, unlock: "galaxy" },
+  { name: "Lightning",   baseDamage: 130, unlock: "aberration" },
+  { name: "Stars",       baseDamage: 25, point: true, unlock: "universe" },
+  { name: "Alcoves",     baseDamage: 0, defensive: true, unlock: "multiverse" },
+];
+
+// parts: the attacks or fusions that must all be in slots to make this fusion.
+const FUSIONS = [
+  { name: "Bastion",       parts: ["Breath", "Tail", "Wings"],                baseDamage: 150 },
+  { name: "Armed Nef",     parts: ["Fleet", "Bounce"],                        baseDamage: 250, point: true },
+  { name: "Radiation",     parts: ["Ray", "Ring"],                            baseDamage: 120, stats: ["proj_size"] },
+  { name: "Barrage Fire",  parts: ["Sharp Shot", "Rapid Fire"],               baseDamage: 60, point: true, stats: ["projectile"] },
+  { name: "Repulsion",     parts: ["Tentacle", "Pulse"],                      baseDamage: 100, defensive: true, stats: ["resilience"] },
+  { name: "Impact Salvo",  parts: ["Barrage Fire", "Pulse"],                  baseDamage: 65, defensive: true, point: true, stats: ["attack_speed"] },
+  { name: "Cosmic Nova",   parts: ["Tentacle", "Cosmic"],                     baseDamage: 100, stats: ["xp_bonus", "proj_size"] },
+  { name: "Astral Clone",  parts: ["Clone", "Cosmic"],                        baseDamage: 450 },
+  { name: "Burst",         parts: ["Orbit", "Projectile"],                    baseDamage: 150, stats: ["damage"] },
+  { name: "Citadel",       parts: ["Bastion", "Aura"],                        baseDamage: 200, stats: ["proj_size", "crit_chance"] },
+  { name: "Vortex",        parts: ["Gravitation", "Aura"],                    baseDamage: 100, defensive: true, stats: ["crit_damage"] },
+  { name: "Stasis Field",  parts: ["Bounce", "Ring"],                         baseDamage: 150, defensive: true, stats: ["resilience"] },
+  { name: "Sentinel",      parts: ["Fleet", "Orbit"],                         baseDamage: 400 },
+  { name: "Bar",           parts: ["Tail", "Breath"],                         baseDamage: 200 },
+  { name: "Cross",         parts: ["Bar", "Wings"],                           baseDamage: 225, stats: ["move_speed"] },
+  { name: "Cardinal",      parts: ["Cross", "Ray"],                           baseDamage: 250, stats: ["crit_chance"] },
+  { name: "Lightning Rod", parts: ["Fleet", "Lightning"],                     baseDamage: 350, point: true, stats: ["crit_damage"] },
+  { name: "Storm",         parts: ["Tentacle", "Lightning"],                  baseDamage: 400 },
+  { name: "Laser",         parts: ["Rapid Fire", "Bar"],                      baseDamage: 500, point: true, stats: ["damage"] },
+  { name: "Knock",         parts: ["Bounce", "Pulse"],                        baseDamage: 50, defensive: true, stats: ["xp_bonus"] },
+  { name: "Barrier",       parts: ["Orbit", "Alcoves"],                       baseDamage: 0, defensive: true, stats: ["resilience"] },
+  { name: "Shooting Star", parts: ["Stars", "Sharp Shot"],                    baseDamage: 85, point: true, stats: ["attack_speed"] },
+  { name: "Volley",        parts: ["Projectile", "Sharp Shot", "Rapid Fire"], baseDamage: 100, point: true },
+  { name: "Constellation", parts: ["Ray", "Stars"],                           baseDamage: 100, point: true, stats: ["xp_bonus"] },
+  { name: "Helios",        parts: ["Wings", "Ray"],                           baseDamage: 225, stats: ["move_speed"] },
+  { name: "Fractal",       parts: ["Alcoves", "Bounce", "Lightning"],         baseDamage: 350, point: true },
+  { name: "Irradiation",   parts: ["Radiation", "Aura"],                      baseDamage: 175, stats: ["proj_size", "damage"] },
+  { name: "Maelstrom",     parts: ["Gravitation", "Clone"],                   baseDamage: 350 },
+];
+const GAME_META = new Map([...ATTACKS, ...FUSIONS].map(a => [a.name.toLowerCase(), a]));
+const metaOf = a => GAME_META.get(a.name.trim().toLowerCase()) || {};
+
+// Major stats: picked up from the exploration bonuses on the map (3 per phase, missing ones first).
+const MAJOR_STATS = [
+  { id: "proj_size",    short: "SIZE", name: "Size" },
+  { id: "projectile",   short: "PROJ", name: "+1 Projectile" },
+  { id: "resilience",   short: "RES",  name: "Resilience" },
+  { id: "attack_speed", short: "ASPD", name: "Attack Speed" },
+  { id: "xp_bonus",     short: "XP",   name: "XP" },
+  { id: "move_speed",   short: "SPD",  name: "Speed" },
+  { id: "damage",       short: "DMG",  name: "Damage" },
+  { id: "crit_chance",  short: "CRIT", name: "Crit Chance" },
+  { id: "crit_damage",  short: "CDMG", name: "Crit Damage" },
+];
+const STAT_BY_ID = new Map(MAJOR_STATS.map(s => [s.id, s]));
+
+// Account progress, in the order the game reveals it. req: every entry must be met;
+// an inner array means any one of those. (scripts/game_manager.gd: _check_boss_unlock)
+const PROGRESS = [
+  { id: "dna",        label: "DNA (tier 6)",                      gives: "Tentacle" },
+  { id: "tardigrade", label: "Tardigrade (tier 8)",               gives: "Endergy upgrades", req: ["dna"] },
+  { id: "tank",       label: "Captain's Tank (tier 11, Land path)", gives: "Bounce", req: ["tardigrade"] },
+  { id: "titan",      label: "Mechanical Titan (tier 14, Land path)", gives: "Pulse", req: ["tank"], indent: true },
+  { id: "corvette",   label: "Captain's Corvette (tier 11, Sea path)", gives: "Sharp Shot", req: ["tardigrade"] },
+  { id: "carrier",    label: "Aircraft Carrier (tier 14, Sea path)", gives: "Fleet", req: ["corvette"], indent: true },
+  { id: "jupiter",    label: "Jupiter (tier 19)",                 gives: "Ring", req: [["titan", "carrier"]] },
+  { id: "sun",        label: "The Sun (tier 20)",                 gives: "Ray", req: ["jupiter"] },
+  { id: "blackhole",  label: "Black Hole (tier 22)",              gives: "Gravitation", req: ["sun"] },
+  { id: "galaxy",     label: "Galaxy (tier 24)",                  gives: "Cosmic", req: ["blackhole"] },
+  { id: "aberration", label: "Cosmic Aberration (tier 26)",       gives: "Lightning", req: ["galaxy"] },
+  { id: "universe",   label: "Universe (tier 28) after 3 completed simulations", gives: "Stars", req: ["aberration"] },
+  { id: "hell",       label: "Deus (tier 34) after 4 simulations: Hell unlocked", gives: "Hell levels, Speedrun", req: ["universe"] },
+  { id: "multiverse", label: "Multiverse (tier 33) in Hell 1 or higher", gives: "Alcoves", req: ["hell"], indent: true },
+  { id: "dev6",       label: "Met the Developer in Hell 6",       gives: "Metacoins: Balance Alteration", req: ["hell"], indent: true },
+  { id: "dev12",      label: "Met the Developer in Hell 12",      gives: "Balance Alteration level 2", req: ["dev6"], indent: true },
+];
+const PROG_BY_ID = new Map(PROGRESS.map(p => [p.id, p]));
+
+// Balance Alteration (metacoin upgrade): per-level factor for fusions. (balance_alter_mult_for_id)
+const BALANCE_FIXED = new Set(["cosmic nova"]);
+const BALANCE_TRIPLE = new Set(["armed nef", "astral clone", "vortex", "knock", "maelstrom"]);
+
+// Overpowered Attack (Endergy): one fusion a day deals this % of its damage. Bar and Barrier never.
+// The rotation is the game's fusion order without those two. (get_daily_overpowered_fusion)
+const OP_ROTATION = ["Bastion", "Armed Nef", "Radiation", "Barrage Fire", "Repulsion", "Impact Salvo", "Cosmic Nova",
+  "Astral Clone", "Burst", "Citadel", "Vortex", "Stasis Field", "Sentinel", "Cross", "Cardinal", "Lightning Rod",
+  "Storm", "Laser", "Knock", "Shooting Star", "Volley", "Constellation", "Helios", "Fractal", "Irradiation", "Maelstrom"];
+const OP_BONUS = {
+  "cosmic nova": 120, "repulsion": 175, "burst": 175, "sentinel": 175, "laser": 175, "fractal": 175,
+  "storm": 200, "volley": 200, "helios": 200, "irradiation": 200, "stasis field": 225, "radiation": 250,
+  "shooting star": 250, "constellation": 250, "cross": 300, "impact salvo": 300, "armed nef": 300,
+  "barrage fire": 350, "lightning rod": 350, "astral clone": 400, "maelstrom": 400, "vortex": 500, "knock": 600,
+};
+const opBonusPct = name => OP_BONUS[name.toLowerCase()] ?? 150;
+const OP_SEED = 987654321n;
+
+// Godot 4 RandomNumberGenerator (PCG32) so the daily fusion matches the game's shuffle.
+const M64 = (1n << 64n) - 1n;
+function pcgNext(s) {
+  const old = s.state;
+  s.state = (old * 6364136223846793005n + s.inc) & M64;
+  const xs = Number((((old >> 18n) ^ old) >> 27n) & 0xffffffffn);
+  const rot = Number(old >> 59n);
+  return ((xs >>> rot) | (xs << ((32 - rot) & 31))) >>> 0;
+}
+function pcgSeeded(seed) {
+  const s = { state: 0n, inc: ((1442695040888963407n << 1n) | 1n) & M64 };
+  pcgNext(s);
+  s.state = (s.state + BigInt.asUintN(64, seed)) & M64;
+  pcgNext(s);
+  return s;
+}
+function pcgRange(s, from, to) { // randi_range(from, to), small ranges only
+  const bound = to - from + 1;
+  const threshold = (2 ** 32 - bound) % bound;
+  for (;;) { const r = pcgNext(s); if (r >= threshold) return from + (r % bound); }
+}
+const opDayMemo = new Map();
+function dailyOpFusion(day = Math.floor(Date.now() / 86400000)) {
+  if (opDayMemo.has(day)) return opDayMemo.get(day);
+  const rot = [...OP_ROTATION];
+  const cycle = Math.floor(day / rot.length);
+  const rng = pcgSeeded(OP_SEED + BigInt(cycle));
+  for (let i = rot.length - 1; i > 0; i--) {
+    const j = pcgRange(rng, 0, i);
+    [rot[i], rot[j]] = [rot[j], rot[i]];
+  }
+  const name = rot[day % rot.length];
+  opDayMemo.set(day, name);
+  return name;
+}
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+function store(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked */ }
+}
+
+// attackSlots: slots bought in the shop (2–5); premiumSlot adds one more.
+// combo: the Endergy Fusion Slot. overpowered / opFusion: the Endergy Overpowered Attack and
+// which fusion is boosted today ("auto" works it out like the game does).
+// progress: { [PROGRESS id]: true } for bosses beaten. absSlots: Absolute bonus % per slot.
+// aimDefensive: prefer loadouts with exactly one defensive attack.
+// pointValue: how much a point attack's damage counts for, compared with an area attack's.
+// Options whose requirements are not met are kept but count as off (see the helpers below).
+const SETTING_DEFAULTS = {
+  attackSlots: 5, premiumSlot: false, combo: false, comboName: "Fusion slot",
+  overpowered: false, opFusion: "auto", balance: 0, speedrun: false,
+  absolute: false, absSlots: [0, 0, 0, 0, 0],
+  aimDefensive: true, pointValue: 0.75,
+  progress: Object.fromEntries(PROGRESS.map(p => [p.id, true])),
+};
+let settings = (() => {
+  const saved = load(KEYS.settings, {});
+  const s = Object.assign(structuredClone(SETTING_DEFAULTS), saved);
+  s.progress = Object.assign({}, SETTING_DEFAULTS.progress, saved.progress);
+  if (saved.slots !== undefined && saved.attackSlots === undefined) {
+    // Older settings had one "slots" value: 5, or 6 with the paid slot.
+    s.attackSlots = 5;
+    s.premiumSlot = saved.slots === 6;
+  }
+  delete s.slots;
+  return s;
+})();
+// The working attack list: [{ id, name, baseDamage, recipe: [ids] | null }].
+// Built from ATTACKS/FUSIONS at start-up unless the user has saved their own edits.
+let library = load(KEYS.library, null);
+// owned: attacks in slots, in the game's slot order (the Fusion Slot attack is in it too).
+// slotAttack: the attack sitting in the Fusion Slot, if any.
+let run = Object.assign({ owned: [], hidden: [], history: [], slotAttack: null }, load(KEYS.run, {}));
+
+// ---------- Effective settings ----------
+const progressMet = id => !!settings.progress[id] && reqMet(PROG_BY_ID.get(id)?.req);
+const reqMet = req => (req || []).every(r => Array.isArray(r) ? r.some(progressMet) : progressMet(r));
+const reqExprMet = expr => !expr || expr.split(/\s+/).every(part => part.split("|").some(progressMet));
+
+const damageSlots = () => settings.attackSlots + (settings.premiumSlot ? 1 : 0);
+const comboOn = () => settings.combo && progressMet("tardigrade");
+const opOn = () => settings.overpowered && progressMet("tardigrade");
+const speedrunOn = () => settings.speedrun && progressMet("hell");
+function balanceLevel() {
+  if (speedrunOn()) return 2;
+  if (!progressMet("dev6")) return 0;
+  return Math.min(settings.balance ?? 0, progressMet("dev12") ? 2 : 1);
+}
+// The fusion boosted today (lower case), or null.
+function opFusionName() {
+  if (!opOn()) return null;
+  return (settings.opFusion === "auto" ? dailyOpFusion() : settings.opFusion).toLowerCase();
+}
+// Absolute attack-slot multipliers by slot position. Only bought slots get one.
+function absFactors() {
+  return Array.from({ length: damageSlots() }, (_, i) =>
+    settings.absolute && i < settings.attackSlots ? 1 + Math.min(Math.max(Number(settings.absSlots[i]) || 0, 0), 100) / 100 : 1);
+}
+// A base attack whose unlocking boss has not been beaten.
+const isLocked = a => isBase(a) && !!metaOf(a).unlock && !progressMet(metaOf(a).unlock);
+// Everything that changes solver results, for the cache key.
+const configKey = () => JSON.stringify([damageSlots(), capacity(), settings.pointValue, settings.aimDefensive,
+  balanceLevel(), opFusionName(), absFactors(), library.filter(isLocked).map(a => a.id)]);
+
+// Damage multipliers on top of base values (for in-game upgrades; no UI sets them yet).
+//   all:      applies to every attack and fusion
+//   byAttack: { [attackId]: factor } for single attacks or fusions
+// Change them only through setModifiers(), so cached results are thrown away.
+let modifiers = Object.assign({ all: 1, byAttack: {} }, load(KEYS.modifiers, {}));
+
+const saveSettings = () => store(KEYS.settings, settings);
+const saveRun = () => store(KEYS.run, run);
+const saveModifiers = () => store(KEYS.modifiers, modifiers);
+
+function setModifiers(change) {
+  change(modifiers);
+  saveModifiers();
+  solveCache.clear();
+  render();
+}
+
+// ---------- Library index ----------
+let byId, usedIn, leavesMemo, nodesMemo;
+const solveCache = new Map();
+const isBase = a => !a.recipe || a.recipe.length === 0;
+const nameOf = id => byId.get(id)?.name ?? id;
+
+// The damage an attack does now: its base value with every multiplier applied.
+// All scoring and display goes through this.
+function damageOf(id) {
+  const a = byId.get(id);
+  if (!a) return 0;
+  return a.baseDamage * balanceFactor(a) * opFactor(a) * (modifiers.all ?? 1) * (modifiers.byAttack[id] ?? 1);
+}
+
+// Balance Alteration (0–2) multiplies fusions only; level 0 leaves them as listed.
+// Most fusions get ×2 per level (×2, ×4); the "triple" group gets ×3 per level (×3, ×9).
+// Matched by name, so they still apply when the user has edited the attack list.
+function balanceFactor(a) {
+  if (isBase(a)) return 1;
+  const level = balanceLevel();
+  const n = a.name.trim().toLowerCase();
+  if (level === 0 || BALANCE_FIXED.has(n)) return 1;
+  return (BALANCE_TRIPLE.has(n) ? 3 : 2) ** level;
+}
+const isOp = a => !isBase(a) && a.name.trim().toLowerCase() === opFusionName();
+const opFactor = a => (isOp(a) ? opBonusPct(a.name.trim()) / 100 : 1);
+
+function reindex() {
+  byId = new Map(library.map(a => [a.id, a]));
+  usedIn = new Map(library.map(a => [a.id, []]));
+  for (const a of library) if (!isBase(a)) for (const c of a.recipe) usedIn.get(c)?.push(a.id);
+  leavesMemo = new Map();
+  nodesMemo = new Map();
+  solveCache.clear();
+}
+
+// Base attacks an attack is made of. null when the recipe is broken (missing part, cycle, or shared part).
+function leaves(id, stack = new Set()) {
+  if (leavesMemo.has(id)) return leavesMemo.get(id);
+  const a = byId.get(id);
+  let result = null;
+  if (a && !stack.has(id)) {
+    if (isBase(a)) result = [id];
+    else {
+      stack.add(id);
+      const all = [];
+      result = all;
+      for (const c of a.recipe) {
+        const l = leaves(c, stack);
+        if (!l) { result = null; break; }
+        all.push(...l);
+      }
+      stack.delete(id);
+      if (result && new Set(result).size !== result.length) result = null;
+    }
+  }
+  leavesMemo.set(id, result);
+  return result;
+}
+
+// Every attack in an attack's fusion tree, itself included.
+function nodes(id) {
+  if (nodesMemo.has(id)) return nodesMemo.get(id);
+  const set = new Set([id]);
+  const a = byId.get(id);
+  if (a && !isBase(a) && leaves(id)) for (const c of a.recipe) for (const n of nodes(c)) set.add(n);
+  nodesMemo.set(id, set);
+  return set;
+}
+
+// Drop owned items that no longer make sense after a library change.
+function sanitizeRun(clearHistory = true) {
+  const used = new Set();
+  run.owned = run.owned.filter(id => {
+    const l = leaves(id);
+    if (!l || l.some(x => used.has(x))) return false;
+    l.forEach(x => used.add(x));
+    return true;
+  });
+  run.hidden = run.hidden.filter(id => byId.has(id));
+  delete run.stats; // no longer tracked
+  if (run.slotAttack === undefined && comboOn() && run.owned.length > damageSlots()) {
+    // Runs saved before slot order was kept: the weakest attack was shown in the Fusion Slot.
+    run.slotAttack = [...run.owned].sort((a, b) => damageOf(a) - damageOf(b))[0];
+  }
+  if (!run.owned.includes(run.slotAttack)) run.slotAttack = null;
+  if (clearHistory) run.history = [];
+}
+
+// Attacks in the damage slots, in slot order (everything except the Fusion Slot attack).
+const regularOwned = (owned = run.owned, slot = run.slotAttack) =>
+  owned.filter(id => !(comboOn() && id === slot));
+
+// ---------- Solver ----------
+const capacity = () => damageSlots() + (comboOn() ? 1 : 0);
+
+// Fewest slots needed at once to build a group of items, one after another.
+// Each item: peak = slots used while building it, rest = slots its owned parts use while waiting.
+const scheduleMemo = new Map();
+function schedule(items) {
+  const k = items.length;
+  if (k === 0) return 0;
+  const key = items.map(i => i.peak + ":" + i.rest).sort().join(",");
+  if (scheduleMemo.has(key)) return scheduleMemo.get(key);
+  const cost = order => {
+    let worst = 0, after = order.reduce((s, i) => s + items[i].rest, 0);
+    order.forEach((i, j) => {
+      after -= items[i].rest;
+      worst = Math.max(worst, j + items[i].peak + after);
+    });
+    return worst;
+  };
+  let best;
+  if (k > 6) {
+    best = cost([...items.keys()].sort((a, b) => (items[b].peak - items[b].rest) - (items[a].peak - items[a].rest)));
+  } else {
+    best = Infinity;
+    const perm = (order, left) => {
+      if (!left.length) { best = Math.min(best, cost(order)); return; }
+      left.forEach((x, i) => perm([...order, x], [...left.slice(0, i), ...left.slice(i + 1)]));
+    };
+    perm([], [...items.keys()]);
+  }
+  scheduleMemo.set(key, best);
+  return best;
+}
+
+// Find the best end loadouts reachable from the owned attacks plus the unpicked pool.
+function solve(owned) {
+  const S = damageSlots(), C = capacity();
+  const W = settings.pointValue, aimDef = settings.aimDefensive;
+  const key = [...owned].sort().join("|") + "#" + configKey() + "#" + [...run.hidden].sort().join("|");
+  if (solveCache.has(key)) return solveCache.get(key);
+
+  const ownedSet = new Set(owned);
+  // Hidden attacks and attacks not unlocked yet cannot be picked.
+  const hidden = new Set([...run.hidden, ...library.filter(isLocked).map(a => a.id)]);
+  // Absolute slot bonuses, best first: the plan assumes its strongest attacks sit in the best slots.
+  const F = absFactors().sort((a, b) => b - a);
+  const Fmax = F[0] ?? 1;
+  const ownerOf = new Map();
+  for (const o of owned) for (const l of leaves(o) || []) ownerOf.set(l, o);
+
+  const leafBit = new Map();
+  let bit = 0n;
+  for (const a of library) if (isBase(a)) leafBit.set(a.id, 1n << bit++);
+
+  const prMemo = new Map();
+  const pr = id => {
+    if (prMemo.has(id)) return prMemo.get(id);
+    let r;
+    const a = byId.get(id);
+    if (ownedSet.has(id)) r = { peak: 1, rest: 1 };
+    else if (isBase(a)) r = { peak: 1, rest: 0 };
+    else {
+      const parts = a.recipe.map(pr);
+      r = { peak: schedule(parts), rest: parts.reduce((s, p) => s + p.rest, 0) };
+    }
+    prMemo.set(id, r);
+    return r;
+  };
+
+  // Every attack that could be a finished attack in the end loadout.
+  const cands = [];
+  for (const a of library) {
+    const lv = leaves(a.id);
+    if (!lv) continue;
+    const tree = nodes(a.id);
+    let ok = true, picks = 0, mask = 0n;
+    const covers = new Set();
+    for (const l of lv) {
+      const o = ownerOf.get(l);
+      if (o) {
+        if (!tree.has(o)) { ok = false; break; } // that part is already locked into something else
+        covers.add(o);
+      } else {
+        if (hidden.has(l)) { ok = false; break; }
+        picks++;
+      }
+      mask |= leafBit.get(l);
+    }
+    if (!ok) continue;
+    const { peak, rest } = pr(a.id);
+    if (peak > C) continue;
+    const dmg = damageOf(a.id);
+    cands.push({
+      id: a.id, dmg, score: a.point ? dmg * W : dmg, def: a.defensive ? 1 : 0,
+      mask, covers: [...covers], picks, peak, rest,
+    });
+  }
+  cands.sort((x, y) => y.score - x.score || x.picks - y.picks);
+  const free = cands.filter(c => c.covers.length === 0);
+  const coverList = new Map(owned.map(o => [o, cands.filter(c => c.covers.includes(o))]));
+
+  // Plans are ranked by score: damage with point attacks discounted, minus a penalty
+  // larger than any damage for each defensive attack away from exactly one.
+  const PENALTY = 1e7;
+  const penalty = defs => (aimDef ? PENALTY * Math.abs(defs - 1) : 0);
+  const K = 5, top = [];
+  let budget = 250000;
+  const better = (a, b) => b.score - a.score || a.picks - b.picks || a.finals.length - b.finals.length;
+
+  // st: running totals for the attacks chosen so far.
+  const add = (st, c) => ({ score: st.score + c.score, dmg: st.dmg + c.dmg, defs: st.defs + c.def, picks: st.picks + c.picks });
+
+  const offer = (chosen, st) => {
+    let score = 0, dmg = 0, pointDmg = 0;
+    [...chosen].sort((a, b) => b.score - a.score).forEach((c, i) => {
+      const f = F[i] ?? 1;
+      score += c.score * f;
+      dmg += c.dmg * f;
+      if (byId.get(c.id).point) pointDmg += c.dmg * f;
+    });
+    score -= penalty(st.defs);
+    if (top.length === K) {
+      const w = top[K - 1];
+      if (score < w.score || (score === w.score && st.picks >= w.picks)) return;
+    }
+    if (schedule(chosen) > C) return;
+    top.push({ score, dmg, pointDmg, defs: st.defs, picks: st.picks, finals: chosen.map(c => c.id) });
+    top.sort(better);
+    if (top.length > K) top.pop();
+  };
+
+  const freeSearch = (start, mask, chosen, st) => {
+    if (--budget < 0) return;
+    offer(chosen, st);
+    const room = S - chosen.length;
+    if (room <= 0) return;
+    // Best case for the penalty: it can still drop to zero unless there are already too many defensive attacks.
+    const bestPenalty = aimDef && st.defs > 1 ? penalty(st.defs) : 0;
+    for (let i = start; i < free.length; i++) {
+      const c = free[i];
+      if (top.length === K && (st.score + room * c.score) * Fmax - bestPenalty < top[K - 1].score) return;
+      if (mask & c.mask) continue;
+      chosen.push(c);
+      freeSearch(i + 1, mask | c.mask, chosen, add(st, c));
+      chosen.pop();
+    }
+  };
+
+  // First make sure every owned attack ends up in some finished attack, then fill the rest.
+  const coverSearch = (mask, chosen, st, covered) => {
+    const u = owned.find(o => !covered.has(o));
+    if (u === undefined) return freeSearch(0, mask, chosen, st);
+    if (chosen.length >= S) return;
+    for (const c of coverList.get(u)) {
+      if (mask & c.mask) continue;
+      chosen.push(c);
+      coverSearch(mask | c.mask, chosen, add(st, c), new Set([...covered, ...c.covers]));
+      chosen.pop();
+    }
+  };
+  coverSearch(0n, [], { score: 0, dmg: 0, defs: 0, picks: 0 }, new Set());
+
+  const result = { plans: top, best: top[0] || null };
+  solveCache.set(key, result);
+  return result;
+}
+
+// ---------- Rendering ----------
+const $ = sel => document.querySelector(sel);
+
+// ---------- Banner ----------
+$("#banner").hidden = !SHOW_BANNER || load(KEYS.banner, false);
+$("#bannerClose").addEventListener("click", () => {
+  $("#banner").hidden = true;
+  store(KEYS.banner, true);
+});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = n => `${Math.round(n * 100) / 100}%`;
+
+function consumedLeaves(owned) {
+  const s = new Set();
+  for (const o of owned) for (const l of leaves(o) || []) s.add(l);
+  return s;
+}
+
+// Damage of the attacks in the damage slots now, with each slot's Absolute bonus.
+function currentDamage() {
+  const F = absFactors();
+  return regularOwned().slice(0, damageSlots()).reduce((s, id, i) => s + damageOf(id) * (F[i] ?? 1), 0);
+}
+const statNames = ids => ids.map(s => STAT_BY_ID.get(s)?.short ?? s).join(" + ");
+
+// Badge describing what an action does to the best reachable total.
+function verdict(after, cur, inTopPlan) {
+  if (!after.best) return { cls: "bad", text: "Dead end", rank: -Infinity };
+  const b = after.best, rank = b.score;
+  if (!cur.best || b.score >= cur.best.score) {
+    return inTopPlan
+      ? { cls: "best", text: "★ Best choice", rank }
+      : { cls: "good", text: "✓ Keeps best route", rank };
+  }
+  const c = cur.best;
+  if (settings.aimDefensive && c.defs === 1 && b.defs !== 1) {
+    return { cls: "warn", text: b.defs === 0 ? "No room left for a defensive attack" : "Forces a second defensive attack", rank };
+  }
+  if (b.dmg < c.dmg) return { cls: "warn", text: `Best drops to ${pct(b.dmg)} (−${pct(c.dmg - b.dmg)})`, rank };
+  return { cls: "warn", text: "Worse route: more point damage, less area", rank };
+}
+
+function tagsHTML(a) {
+  return (a.defensive ? ` <span class="tag def" title="Defensive">🛡 Def</span>` : "") +
+    (a.point ? ` <span class="tag pt" title="Point attack: hits one enemy">Point</span>` : "") +
+    (isOp(a) ? ` <span class="tag op" title="Today's Overpowered fusion: ${opBonusPct(a.name.trim())}% damage">⚡ OP</span>` : "");
+}
+
+// Tag listing the major stats the game needs you to have picked up before it offers a fusion.
+function needsHTML(a) {
+  const need = metaOf(a).stats || [];
+  return need.length ? ` <span class="tag need" title="The game offers this fusion only after you pick up these major stats: ${esc(need.map(s => STAT_BY_ID.get(s)?.name ?? s).join(", "))}">needs ${esc(statNames(need))}</span>` : "";
+}
+
+function treeHTML(id, ownedSet, root) {
+  const a = byId.get(id);
+  const cls = ownedSet.has(id) ? "owned" : isBase(a) ? "need" : "fuse";
+  const mark = ownedSet.has(id) ? " ✓" : "";
+  let html = `<span class="node ${cls}${root ? " root" : ""}">${esc(a.name)}${mark} <span class="p">${pct(damageOf(id))}</span>${root ? tagsHTML(a) : ""}${ownedSet.has(id) ? "" : needsHTML(a)}</span>`;
+  if (!isBase(a) && !ownedSet.has(id)) {
+    html += `<ul class="tree">${a.recipe.map(c => `<li>${treeHTML(c, ownedSet, false)}</li>`).join("")}</ul>`;
+  }
+  return html;
+}
+
+function planHTML(plan, ownedSet, isTop, index) {
+  const needed = [], fuseNow = [];
+  const walk = id => {
+    const a = byId.get(id);
+    if (ownedSet.has(id)) return true;
+    if (isBase(a)) { needed.push(id); return false; }
+    const ready = a.recipe.map(walk).every(Boolean);
+    if (ready) fuseNow.push(id);
+    return false;
+  };
+  plan.finals.forEach(walk);
+  const finals = [...plan.finals].sort((x, y) =>
+    (byId.get(y).defensive ? 0 : 1) - (byId.get(x).defensive ? 0 : 1) || damageOf(y) - damageOf(x));
+  const defNote = settings.aimDefensive && plan.defs !== 1
+    ? ` · <span class="badge warn">${plan.defs === 0 ? "no defensive attack" : plan.defs + " defensive attacks"}</span>` : "";
+  return `
+    <div class="plan${isTop ? " top" : ""}">
+      <div class="plan-head">
+        <b>${pct(plan.dmg)}</b>
+        <span class="muted">area ${pct(plan.dmg - plan.pointDmg)} · point ${pct(plan.pointDmg)}</span>
+        <span class="muted">${isTop ? "Best route" : "Alternative " + index} · ${plan.finals.length} attack${plan.finals.length === 1 ? "" : "s"} · ${plan.picks} more pick${plan.picks === 1 ? "" : "s"} needed${defNote}</span>
+      </div>
+      <div class="finals">${finals.map(f => `<div class="final"><ul class="tree"><li>${treeHTML(f, ownedSet, true)}</li></ul></div>`).join("")}</div>
+      ${isTop ? `<div class="steps">
+        ${fuseNow.length ? `<div><b>Fuse now:</b> ${fuseNow.map(id => `<span class="chip">${esc(nameOf(id))}${needsHTML(byId.get(id))}</span>`).join("")}</div>` : ""}
+        ${settings.absolute && new Set(absFactors()).size > 1 ? `<div class="muted">Total assumes the strongest attacks end up in your best Absolute slots.</div>` : ""}
+        ${needed.length ? `<div><b>Still to pick:</b> ${needed.map(id => `<span class="chip">${esc(nameOf(id))}</span>`).join("")}</div>` : "<div>Nothing left to pick for this route.</div>"}
+      </div>` : ""}
+    </div>`;
+}
+
+function render() {
+  const S = damageSlots(), C = capacity();
+  const owned = run.owned;
+  const ownedSet = new Set(owned);
+  const regular = regularOwned();
+  const cur = solve(owned);
+  const topPlan = cur.best;
+  const topLeaves = new Set();
+  const topNodes = new Set();
+  if (topPlan) for (const f of topPlan.finals) {
+    for (const l of leaves(f)) topLeaves.add(l);
+    for (const n of nodes(f)) topNodes.add(n);
+  }
+
+  // Stats
+  $("#curDmg").textContent = pct(currentDamage());
+  $("#bestDmg").textContent = topPlan ? pct(topPlan.dmg) : "–";
+  $("#capacity").textContent = `${owned.length} / ${C}`;
+  $("#undoBtn").disabled = run.history.length === 0;
+
+  // Slots, in the game's order: new attacks go to the end, a fusion takes its first part's place.
+  const F = absFactors();
+  let slotsHTML = "";
+  for (let i = 0; i < S; i++) {
+    const id = regular[i];
+    const label = i >= settings.attackSlots ? "Premium" : null;
+    const bonus = F[i] > 1 ? `+${Math.round((F[i] - 1) * 1000) / 10}%` : null;
+    slotsHTML += id ? slotHTML(id, label, bonus, false)
+      : `<div class="slot empty"><span>${label ? `<span class="label">${label}</span><br>` : ""}Empty${bonus ? ` · ${bonus}` : ""}</span></div>`;
+  }
+  if (comboOn()) {
+    const id = run.slotAttack;
+    slotsHTML += id ? slotHTML(id, settings.comboName, null, true)
+      : `<div class="slot empty combo"><span><span class="label">${esc(settings.comboName)}</span><br>Empty</span></div>`;
+  }
+  $("#slots").innerHTML = slotsHTML;
+
+  // Fusions that can be done now
+  const fusions = library.filter(a => !isBase(a) && !ownedSet.has(a.id) && leaves(a.id) && a.recipe.every(c => ownedSet.has(c)));
+  $("#fusions").innerHTML = fusions.map(a => {
+    const after = solve([...owned.filter(o => !a.recipe.includes(o)), a.id]);
+    const v = verdict(after, cur, topNodes.has(a.id));
+    return `<div class="fusion">
+      <span><b>${esc(a.recipe.map(nameOf).join(" + "))}</b> → <b>${esc(a.name)}</b> <span class="muted">${pct(damageOf(a.id))}</span>${tagsHTML(a)}${needsHTML(a)}</span>
+      <span><span class="badge ${v.cls}">${v.text}</span> <button type="button" data-act="fuse" data-id="${esc(a.id)}">Fuse</button></span>
+    </div>`;
+  }).join("");
+
+  // Plans
+  if (!topPlan) {
+    $("#plans").innerHTML = `<p class="warnbox">No loadout fits in your slots from here. Try Undo, or check your slot settings.</p>`;
+  } else {
+    const alts = cur.plans.slice(1);
+    $("#plans").innerHTML = planHTML(topPlan, ownedSet, true, 0) +
+      (alts.length ? `<details class="alts"><summary>Other good routes (${alts.length})</summary>${alts.map((p, i) => planHTML(p, ownedSet, false, i + 1)).join("")}</details>` : "");
+  }
+
+  // Pool
+  const consumed = consumedLeaves(owned);
+  const hidden = new Set(run.hidden);
+  const full = regular.length >= S && (!comboOn() || !!run.slotAttack);
+  $("#poolWarn").innerHTML = full ? `<p class="warnbox">All slots are full. Fuse attacks to make room before you pick again.</p>` : "";
+  const filter = $("#filter").value.trim().toLowerCase();
+  const pool = library.filter(a => isBase(a) && !consumed.has(a.id) && !hidden.has(a.id) && !isLocked(a));
+  const cards = pool.map(a => {
+    const after = full ? null : solve([...owned, a.id]);
+    const inTop = topLeaves.has(a.id);
+    const plansWith = cur.plans.filter(p => p.finals.some(f => leaves(f).includes(a.id))).length;
+    const v = after ? verdict(after, cur, inTop) : { cls: "", text: "", rank: -Infinity };
+    return { a, v, inTop, plansWith, after };
+  });
+  cards.sort((x, y) => y.v.rank - x.v.rank || y.inTop - x.inTop || y.plansWith - x.plansWith
+    || (x.after?.best?.picks ?? 99) - (y.after?.best?.picks ?? 99) || x.a.name.localeCompare(y.a.name));
+  $("#pool").innerHTML = cards
+    .filter(c => !filter || c.a.name.toLowerCase().includes(filter))
+    .map(({ a, v }) => {
+      const into = (usedIn.get(a.id) || []).map(nameOf);
+      return `<div class="card${v.cls === "best" ? " best" : ""}">
+        <button type="button" class="pick" data-act="pick" data-id="${esc(a.id)}" ${full ? "disabled" : ""}>
+          <span class="c-top"><span class="c-name">${esc(a.name)}${tagsHTML(a)}</span><span class="c-dmg">${pct(damageOf(a.id))}</span></span>
+          ${v.text ? `<span><span class="badge ${v.cls}">${v.text}</span></span>` : ""}
+          <span class="c-meta">${into.length ? "Fuses into " + esc(into.join(", ")) : "No fusions"}</span>
+        </button>
+        <button type="button" class="hide" data-act="hide" data-id="${esc(a.id)}" title="Hide: treat as unavailable" aria-label="Hide ${esc(a.name)}">✕</button>
+      </div>`;
+    }).join("") || `<p class="muted">No attacks left to pick.</p>`;
+
+  $("#hiddenCount").textContent = run.hidden.length;
+  $("#hiddenList").innerHTML = run.hidden.map(id =>
+    `<span class="chip">${esc(nameOf(id))} <button type="button" data-act="unhide" data-id="${esc(id)}" style="padding:0 .3rem;border:none;background:none">↺</button></span>`
+  ).join("") || `<span class="muted">None</span>`;
+
+  const locked = library.filter(isLocked);
+  $("#lockedBox").hidden = locked.length === 0;
+  $("#lockedCount").textContent = locked.length;
+  $("#lockedList").innerHTML = locked.map(a => {
+    const p = PROG_BY_ID.get(metaOf(a).unlock);
+    return `<span class="chip" title="Beat ${esc(p?.label ?? "")}">${esc(a.name)}</span>`;
+  }).join("");
+}
+
+function slotHTML(id, label, bonus, isCombo) {
+  const a = byId.get(id);
+  return `<div class="slot${isCombo ? " combo" : ""}">
+    ${label ? `<div class="label">${esc(label)}</div>` : ""}
+    <div class="name">${esc(a.name)}${tagsHTML(a)}</div>
+    <div class="dmg">${pct(damageOf(id))}${isCombo ? " · no damage" : ""}${bonus ? ` · ${bonus}` : ""}</div>
+    <button type="button" class="x" data-act="remove" data-id="${esc(id)}" title="Remove (mistake)" aria-label="Remove ${esc(a.name)}">✕</button>
+  </div>`;
+}
+
+// ---------- Actions ----------
+function commit(change) {
+  run.history.push({ owned: [...run.owned], hidden: [...run.hidden], slotAttack: run.slotAttack });
+  if (run.history.length > 100) run.history.shift();
+  change();
+  saveRun();
+  render();
+}
+
+const actions = {
+  // Like the game: a new attack goes into the Fusion Slot only when every other slot is full.
+  pick: id => commit(() => {
+    const toSlot = comboOn() && !run.slotAttack && regularOwned().length >= damageSlots();
+    run.owned.push(id);
+    if (toSlot) run.slotAttack = id;
+  }),
+  // Like the game: the fusion takes the slot of its leftmost part, and frees the Fusion Slot if it used it.
+  fuse: id => commit(() => {
+    const parts = byId.get(id).recipe;
+    const reg = regularOwned();
+    const at = Math.min(...parts.map(p => reg.indexOf(p)).filter(i => i >= 0), reg.length);
+    const next = reg.filter(o => !parts.includes(o));
+    next.splice(Math.min(at, next.length), 0, id);
+    const slot = comboOn() && run.slotAttack && !parts.includes(run.slotAttack) ? run.slotAttack : null;
+    run.owned = slot ? [...next, slot] : next;
+    run.slotAttack = slot;
+  }),
+  remove: id => commit(() => {
+    run.owned = run.owned.filter(o => o !== id);
+    if (run.slotAttack === id) run.slotAttack = null;
+  }),
+  hide: id => commit(() => run.hidden.push(id)),
+  unhide: id => commit(() => { run.hidden = run.hidden.filter(h => h !== id); }),
+};
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-act]");
+  if (btn && actions[btn.dataset.act]) actions[btn.dataset.act](btn.dataset.id);
+  if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
+});
+
+$("#undoBtn").addEventListener("click", () => {
+  const prev = run.history.pop();
+  if (!prev) return;
+  run.owned = prev.owned;
+  run.hidden = prev.hidden;
+  run.slotAttack = prev.slotAttack ?? null;
+  saveRun();
+  render();
+});
+
+$("#newRunBtn").addEventListener("click", () => {
+  if (run.owned.length && !confirm("Start a new run? This clears your current slots (hidden attacks stay hidden).")) return;
+  commit(() => { run.owned = []; run.slotAttack = null; });
+});
+
+$("#filter").addEventListener("input", render);
+
+// Close dialogs on backdrop click where closedby="any" is not supported.
+for (const dlg of document.querySelectorAll("dialog")) {
+  dlg.addEventListener("click", e => { if (e.target === dlg && !("closedBy" in dlg)) dlg.close(); });
+}
+
+// ---------- Settings dialog ----------
+$("#progList").innerHTML = PROGRESS.map(p => `
+  <label class="${p.indent ? "indent" : ""}" data-prog-row="${p.id}">
+    <input type="checkbox" data-prog="${p.id}">
+    <span>${esc(p.label)} <span class="gives">→ ${esc(p.gives)}</span></span>
+  </label>`).join("");
+
+$("#opSel").innerHTML = `<option value="auto"></option>` + OP_ROTATION.map(n =>
+  `<option value="${esc(n)}">${esc(n)} (${opBonusPct(n)}%)</option>`).join("");
+
+function renderAbsGrid() {
+  $("#absGrid").innerHTML = Array.from({ length: settings.attackSlots }, (_, i) => `
+    <label>Slot ${i + 1}
+      <input type="number" min="0" max="100" step="0.5" data-abs="${i}" value="${Number(settings.absSlots[i]) || 0}">
+    </label>`).join("");
+}
+
+// Show only what the game would show: progress steps whose bosses are reachable, and options
+// whose requirements (data-req) and parent checkbox (data-show) are met.
+function syncSettingsUI() {
+  for (const row of document.querySelectorAll("[data-prog-row]")) {
+    row.hidden = !reqMet(PROG_BY_ID.get(row.dataset.progRow).req);
+  }
+  for (const el of $("#settingsDlg").querySelectorAll("[data-req]")) {
+    const ok = reqExprMet(el.dataset.req);
+    if (el.tagName === "OPTION") el.disabled = !ok;
+    el.hidden = !ok;
+  }
+  for (const el of $("#settingsDlg").querySelectorAll("[data-show]")) {
+    el.hidden = !reqExprMet(el.dataset.req) || !$("#" + el.dataset.show).checked;
+  }
+  $("#balanceSel").value = String(Math.min(settings.balance, progressMet("dev12") ? 2 : 1));
+  $("#balanceSel").disabled = speedrunOn();
+  const today = dailyOpFusion();
+  $("#opSel").options[0].textContent = `Today's, worked out: ${today} (${opBonusPct(today)}%)`;
+  $("#opHint").textContent = `The boosted fusion does ${opBonusPct(opFusionName() ?? today)}% of its damage. It changes every day at 00:00 UTC. ` +
+    `The game shows it on the title screen; if that differs from "${today}", pick it from the list.`;
+}
+
+$("#settingsBtn").addEventListener("click", () => {
+  $("#atkSlotsSel").value = String(settings.attackSlots);
+  $("#premiumChk").checked = settings.premiumSlot;
+  for (const c of document.querySelectorAll("[data-prog]")) c.checked = !!settings.progress[c.dataset.prog];
+  $("#opChk").checked = settings.overpowered;
+  $("#opSel").value = settings.opFusion;
+  $("#comboChk").checked = settings.combo;
+  $("#comboName").value = settings.comboName;
+  $("#speedrunChk").checked = settings.speedrun;
+  $("#absChk").checked = settings.absolute;
+  renderAbsGrid();
+  $("#defChk").checked = settings.aimDefensive;
+  $("#pointSel").value = String(settings.pointValue);
+  syncSettingsUI();
+  $("#settingsDlg").showModal();
+});
+$("#settingsDlg").addEventListener("change", e => {
+  settings.attackSlots = Number($("#atkSlotsSel").value);
+  settings.premiumSlot = $("#premiumChk").checked;
+  for (const c of document.querySelectorAll("[data-prog]")) settings.progress[c.dataset.prog] = c.checked;
+  settings.overpowered = $("#opChk").checked;
+  settings.opFusion = $("#opSel").value;
+  settings.combo = $("#comboChk").checked;
+  settings.speedrun = $("#speedrunChk").checked;
+  if (e.target.id === "balanceSel") settings.balance = Number($("#balanceSel").value);
+  settings.absolute = $("#absChk").checked;
+  for (const inp of document.querySelectorAll("[data-abs]")) {
+    settings.absSlots[Number(inp.dataset.abs)] = Math.min(Math.max(Number(inp.value) || 0, 0), 100);
+  }
+  if (e.target.id === "atkSlotsSel") renderAbsGrid();
+  settings.aimDefensive = $("#defChk").checked;
+  settings.pointValue = Number($("#pointSel").value);
+  saveSettings();
+  syncSettingsUI();
+  if (!comboOn()) run.slotAttack = null;
+  sanitizeRun(false);
+  saveRun();
+  render();
+});
+$("#comboName").addEventListener("input", () => {
+  settings.comboName = $("#comboName").value.trim() || "Fusion slot";
+  saveSettings();
+  render();
+});
+
+// ---------- Attack list dialog ----------
+// Turn game data ({ name, baseDamage } attacks and { name, parts, baseDamage } fusions) into the
+// working list. Names are matched without regard to case. Existing ids are kept for unchanged
+// names so a run in progress survives edits.
+function buildLibrary(attacks, fusions, current = library || []) {
+  const errors = [];
+  const entries = [
+    ...attacks.map(a => ({ ...a, parts: null })),
+    ...fusions.map(f => ({ ...f })),
+  ];
+  const where = e => (e.line ? `Line ${e.line}: ` : "");
+
+  const byName = new Map();
+  for (const e of entries) {
+    const k = e.name.toLowerCase();
+    if (byName.has(k)) errors.push(`${where(e)}"${e.name}" is listed twice`);
+    if (!Number.isFinite(e.baseDamage) || e.baseDamage < 0) errors.push(`${where(e)}"${e.name}" needs a damage of 0 or more`);
+    if (e.parts && e.parts.length < 2) errors.push(`${where(e)}"${e.name}": a fusion needs at least two parts`);
+    byName.set(k, e);
+  }
+
+  const oldIds = new Map(current.map(a => [a.name.toLowerCase(), a.id]));
+  const usedIds = new Set(oldIds.values());
+  for (const e of byName.values()) {
+    let id = oldIds.get(e.name.toLowerCase());
+    if (!id) {
+      const base = e.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "attack";
+      id = base;
+      for (let n = 2; usedIds.has(id); n++) id = `${base}-${n}`;
+      usedIds.add(id);
+    }
+    e.id = id;
+  }
+
+  const lib = [];
+  for (const e of byName.values()) {
+    let recipe = null;
+    if (e.parts) {
+      recipe = [];
+      for (const p of e.parts) {
+        const target = byName.get(p.toLowerCase());
+        if (!target) errors.push(`${where(e)}"${e.name}" uses unknown part "${p}"`);
+        else if (target === e) errors.push(`${where(e)}"${e.name}" cannot be made from itself`);
+        else recipe.push(target.id);
+      }
+    }
+    lib.push({ id: e.id, name: e.name, baseDamage: e.baseDamage, recipe, defensive: !!e.defensive, point: !!e.point });
+  }
+  if (errors.length) return { errors };
+
+  // Check for loops and recipes that use the same base attack twice.
+  const saved = { byId, leavesMemo, nodesMemo };
+  byId = new Map(lib.map(a => [a.id, a]));
+  leavesMemo = new Map(); nodesMemo = new Map();
+  for (const a of lib) if (!leaves(a.id)) errors.push(`"${a.name}": its recipe loops back on itself or uses the same base attack twice`);
+  ({ byId, leavesMemo, nodesMemo } = saved);
+  return errors.length ? { errors } : { lib };
+}
+
+// Text format for the editor: "Name damage [defensive] [point]", plus "= Part + Part" for a fusion.
+const TAGS = ["defensive", "point"];
+const tagText = a => TAGS.filter(t => a[t]).map(t => " " + t).join("");
+function dataToText(attacks, fusions) {
+  return "# Base attacks\n" + attacks.map(a => `${a.name} ${a.baseDamage}${tagText(a)}`).join("\n") +
+    "\n\n# Fusions\n" + fusions.map(f => `${f.name} ${f.baseDamage}${tagText(f)} = ${f.parts.join(" + ")}`).join("\n") + "\n";
+}
+
+function libraryToData(lib) {
+  const names = new Map(lib.map(a => [a.id, a.name]));
+  return {
+    attacks: lib.filter(isBase).map(a => ({ name: a.name, baseDamage: a.baseDamage, defensive: a.defensive, point: a.point })),
+    fusions: lib.filter(a => !isBase(a)).map(a => ({
+      name: a.name, parts: a.recipe.map(c => names.get(c)), baseDamage: a.baseDamage, defensive: a.defensive, point: a.point,
+    })),
+  };
+}
+
+function textToData(text) {
+  const errors = [], attacks = [], fusions = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const s = raw.trim();
+    if (!s || s.startsWith("#")) return;
+    const m = s.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*%?((?:\s+(?:defensive|point))*)\s*(?:=\s*(.+))?$/i);
+    if (!m) { errors.push(`Line ${i + 1}: expected "Name damage" or "Name damage = A + B"`); return; }
+    const tags = m[3].toLowerCase();
+    const entry = { line: i + 1, name: m[1].trim(), baseDamage: Number(m[2]), defensive: tags.includes("defensive"), point: tags.includes("point") };
+    if (m[4]) fusions.push({ ...entry, parts: m[4].split("+").map(p => p.trim()).filter(Boolean) });
+    else attacks.push(entry);
+  });
+  return { errors, attacks, fusions };
+}
+
+const defaultText = () => dataToText(ATTACKS, FUSIONS);
+
+$("#libBtn").addEventListener("click", () => {
+  const { attacks, fusions } = libraryToData(library);
+  $("#libText").value = dataToText(attacks, fusions);
+  $("#libError").textContent = "";
+  $("#libDlg").showModal();
+});
+$("#libSample").addEventListener("click", () => {
+  $("#libText").value = defaultText();
+  $("#libError").textContent = "";
+});
+$("#libSave").addEventListener("click", () => {
+  const parsed = textToData($("#libText").value);
+  const res = parsed.errors.length ? parsed : buildLibrary(parsed.attacks, parsed.fusions);
+  if (res.errors) { $("#libError").textContent = res.errors.slice(0, 12).join("\n"); return; }
+  library = res.lib;
+  // Keep a saved copy only when it differs from the built-in game data,
+  // so later updates to ATTACKS/FUSIONS reach users who never edited the list.
+  const { attacks, fusions } = libraryToData(library);
+  if (dataToText(attacks, fusions) === defaultText()) localStorage.removeItem(KEYS.library);
+  else store(KEYS.library, library);
+  reindex();
+  sanitizeRun();
+  saveRun();
+  $("#libDlg").close();
+  render();
+});
+
+// ---------- Start ----------
+if (library) {
+  // Lists saved before baseDamage existed used "dmg".
+  // Lists saved before the defensive/point flags existed take them from the game data.
+  const known = new Map([...ATTACKS, ...FUSIONS].map(a => [a.name.toLowerCase(), a]));
+  for (const a of library) {
+    if (a.baseDamage === undefined) a.baseDamage = a.dmg;
+    for (const t of TAGS) if (a[t] === undefined) a[t] = !!known.get(a.name.toLowerCase())?.[t];
+  }
+  const { attacks, fusions } = libraryToData(library);
+  if (dataToText(attacks, fusions) === defaultText()) { localStorage.removeItem(KEYS.library); library = null; }
+}
+if (!library) library = buildLibrary(ATTACKS, FUSIONS, []).lib;
+reindex();
+sanitizeRun(false);
+render();
+</script>
+</body>
+</html>

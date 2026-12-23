@@ -1,0 +1,32 @@
+# Game files: never commit these. They are not ours to share.
+*.apk
+*.apks
+*.xapk
+*.apkm
+*.obb
+*.pck
+*.aab
+
+# Output from GDRE Tools (Godot RE Tools)
+merged/
+recovered/
+
+# Local tool settings and secrets
+.claude/settings.local.json
+.env
+.env.*
+
+# Scratch and test files
+*.log
+*.tmp
+*.bak
+*.bak.html
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
