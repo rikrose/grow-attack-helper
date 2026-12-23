@@ -76,39 +76,3 @@ Not covered:
 
 Open an issue on this repository if something does not match the game, for example
 a wrong value or a wrong Overpowered fusion for the day. Include the game version.
-
-## Publishing on GitHub Pages (for the maintainer)
-
-The workflow in `.github/workflows/pages.yml` publishes `index.html` to GitHub Pages each
-time a change to `index.html` is pushed to `main`. It publishes only that one file.
-
-To set it up the first time:
-
-1. Create an empty **public** repository called `grow-attack-helper` on GitHub, under
-   the `rikrose` account. Do not add a README, licence or `.gitignore`, because this
-   repository already has them.
-2. Push this repository:
-
-   ```sh
-   git remote add origin https://github.com/rikrose/grow-attack-helper.git
-   git push -u origin main
-   ```
-
-3. On GitHub, open the repository, then **Settings → Pages**.
-4. Under **Build and deployment → Source**, select **GitHub Actions**.
-5. Open the **Actions** tab, select **Deploy to GitHub Pages**, and click **Run workflow**.
-   This step is only needed once: the first push ran before Pages was turned on, so that
-   run can fail. After this, each push that changes `index.html` publishes again by itself.
-6. When the run is green, the site is at https://rikrose.github.io/grow-attack-helper/.
-   The link is also shown in **Settings → Pages**.
-
-If the deploy step fails with a message about the `github-pages` environment, open
-**Settings → Environments → github-pages** and make sure that `main` is allowed under
-**Deployment branches and tags**.
-
-Optional: in the repository's **About** box on its main page, click the gear icon, then
-select **Use your GitHub Pages website** to show the site link there.
-
-## Licence
-
-No licence is chosen yet. Until one is added, all rights are reserved.
