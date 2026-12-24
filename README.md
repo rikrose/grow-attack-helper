@@ -17,6 +17,7 @@ Players of Grow! who want help with these questions during a run:
 - Which of the attacks on offer should I pick?
 - Which fusions can I make now, and should I make them?
 - What is the best set of attacks I can still get with my slots?
+- Which Matrix, Core, Heart and Elements give the most XP, Matter or Endergy?
 
 ## Download it and use it offline
 
@@ -55,6 +56,25 @@ Some fusions show a tag such as **needs SIZE + CRIT**. The game offers those fus
 after you pick up those major stats from the map during the run. The page does not track
 your major stats, so check that you have them.
 
+## Choose your equipment
+
+Open **Equipment** at the top of the page.
+
+1. Add the items you bought. The lists hold only what the Matter shop sells.
+2. Type the name of each item that you find during runs. English and Spanish names work.
+   If the game shows higher stats for an item, set its Reality or Hell level.
+3. Fill in **Your setup**: your Element slots and the level you usually reach.
+4. Click **Get suggestions**. You get three sets: highest XP, highest Matter and highest Endergy.
+
+Good to know:
+
+- The sets use only the items you added.
+- Luck raises Matter, up to three times the normal amount. For this, the page assumes ordinary
+  enemies at your own level.
+- The Matter shop sells no items that raise Endergy.
+- Slots that cannot raise the gain go to the items that make you strongest in a fight. This does
+  not count extra projectiles, lifesteal, events or loot.
+
 ## What it covers
 
 - Damage values and fusion recipes for all base attacks and fusions, from the game's own data.
@@ -63,12 +83,13 @@ your major stats, so check that you have them.
 - Metacoin Balance Alteration (levels 0–2) and the Speedrun mode.
 - Absolute bonuses for each slot.
 - Slots stay in the same order as in the game.
+- Equipment stats, with Reality, Hell and Absolute bonuses and the bonuses between items.
 
 Not covered:
 
 - **Lost Attack.** It offers back attacks that you fused, at random.
 - **Bonuses that apply to every attack equally**, such as equipment. They do not change
-  which plan is best.
+  which attack plan is best.
 - **Real damage per hit.** The page uses the damage % that the game shows. For some attacks
   the real damage per hit is different.
 

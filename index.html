@@ -164,6 +164,34 @@
   textarea { width: 100%; min-height: 45vh; font-family: ui-monospace, Consolas, monospace; font-size: .88rem; resize: vertical; }
   .error { color: var(--bad); font-size: .88rem; white-space: pre-line; }
   code { background: var(--panel-2); padding: 0 .3rem; border-radius: 4px; }
+
+  /* Views */
+  header nav { display: flex; gap: .25rem; }
+  header nav a { color: var(--muted); text-decoration: none; padding: .4rem .6rem; border-bottom: 2px solid transparent; }
+  header nav a:hover { color: var(--text); }
+  header nav a[aria-current] { color: var(--text); border-color: var(--accent); }
+
+  /* Equipment */
+  h3 { font-size: 1rem; margin: 0 0 .25rem; }
+  #equipView, .eq-shops { grid-template-columns: minmax(0, 1fr); }
+  .eq-shops { display: grid; gap: 1rem; }
+  .eq-shop > label, #eqNameForm > label { display: block; font-weight: 600; margin-bottom: .25rem; }
+  .eq-pick { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .35rem; }
+  .eq-pick select, .eq-pick input { flex: 1 1 260px; min-width: 0; max-width: 100%; }
+  .chip-x { padding: 0 .4rem; min-width: 24px; min-height: 24px; border: none; background: none; color: var(--muted); }
+  .eq-list, .eq-set { list-style: none; margin: .75rem 0; padding: 0; display: grid; gap: .5rem; }
+  .eq-item { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; }
+  .eq-item .grow { flex: 1 1 220px; }
+  .eq-item label { font-size: .85rem; color: var(--muted); }
+  .eq-item input { width: 4.5rem; }
+  .eq-stats { font-size: .82rem; }
+  .eq-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; align-items: end; }
+  .eq-fields label { display: grid; gap: .25rem; font-size: .88rem; }
+  .eq-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: .75rem; align-items: start; }
+  .eq-results .plan { margin: 0; }
+  .eq-set { margin-bottom: 0; }
+  .eq-slot { display: block; font-size: .75rem; color: var(--muted); }
+  .eq-key { color: var(--good); }
 </style>
 </head>
 <body>
@@ -173,12 +201,16 @@
 </div>
 <header>
   <h1>Grow Attack Helper</h1>
+  <nav aria-label="Pages">
+    <a href="#run">Run</a>
+    <a href="#equipment">Equipment</a>
+  </nav>
   <button id="undoBtn" type="button" title="Undo last action">Undo</button>
   <button id="libBtn" type="button">Attacks</button>
   <button id="settingsBtn" type="button">Settings</button>
 </header>
 
-<main>
+<main id="runView">
   <section aria-labelledby="slotsTitle">
     <div class="sec-head">
       <h2 id="slotsTitle" class="grow">Your slots</h2>
@@ -216,6 +248,65 @@
       <p class="hint">These attacks unlock when you beat a boss. Set your progress in Settings.</p>
       <div id="lockedList"></div>
     </details>
+  </section>
+</main>
+
+<main id="equipView" hidden>
+  <section>
+    <div class="sec-head"><h2>Items from the Matter shop</h2></div>
+    <p class="hint">Choose what you have bought. The lists hold only what the Matter shop sells, cheapest first.</p>
+    <div id="eqShop" class="eq-shops"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2 id="eqFoundTitle">Items you found</h2></div>
+    <form id="eqNameForm" aria-labelledby="eqFoundTitle" novalidate>
+      <label for="eqName">Item name</label>
+      <p class="hint" id="eqNameHint">Add any Matrix, Core, Heart or Element you discover. Type its name as the game shows it. Use commas to add several.</p>
+      <div class="eq-pick">
+        <input id="eqName" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-describedby="eqNameHint eqNameError">
+        <button type="submit">Add item</button>
+      </div>
+      <div id="eqNameError" class="error" role="alert"></div>
+    </form>
+    <ul id="eqFound" class="eq-list" role="list"></ul>
+    <p class="hint">Found items get stronger with the Reality or Hell level they dropped in. Set the level so that the stats here match the game.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Your setup</h2></div>
+    <div class="eq-fields">
+      <label>Element slots unlocked
+        <select id="eqSlots"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+      <label>Level you usually reach in a run
+        <input type="number" min="1" step="1" data-gear="level"></label>
+      <label>Matter % from Endergy upgrades
+        <input type="number" min="0" step="any" data-gear="matter"></label>
+      <label>LCK % from Endergy upgrades
+        <input type="number" min="0" step="any" data-gear="luck"></label>
+    </div>
+    <p class="eq-check"><label><input type="checkbox" id="eqPremium"> Premium element slot (+1, paid)</label></p>
+    <p class="hint">Your level decides how much luck adds to Matter, and which items win a tie.</p>
+    <fieldset id="eqAbs">
+      <legend>Absolute equipment bonus %</legend>
+      <div class="eq-fields">
+        <label>Core <input type="number" min="0" step="0.5" data-gear-abs="core"></label>
+        <label>Heart <input type="number" min="0" step="0.5" data-gear-abs="heart"></label>
+        <label>Element 1 (max 50) <input type="number" min="0" max="50" step="0.5" data-gear-abs="e1"></label>
+        <label>Element 2 (max 50) <input type="number" min="0" max="50" step="0.5" data-gear-abs="e2"></label>
+      </div>
+    </fieldset>
+    <p class="hint" id="eqAbsOff">Have you unlocked Absolute? Turn it on in Settings to enter your equipment bonuses.</p>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2 class="grow">Suggested sets</h2>
+      <button type="button" id="eqSuggest" class="primary">Get suggestions</button>
+    </div>
+    <p class="hint">Each set gives the highest possible gain from the items you added. Slots that cannot raise it go to the items that make you strongest in a fight.</p>
+    <p id="eqStatus" class="muted" role="status"></p>
+    <div id="eqResults" class="eq-results"></div>
   </section>
 </main>
 
@@ -352,6 +443,7 @@ const KEYS = {
   library: "grow.library.v2",     // only present when the user has edited the attack list
   modifiers: "grow.modifiers.v1",
   run: "grow.run.v1",
+  equipment: "grow.equipment.v1",
 };
 
 // ---------- Game data ----------
@@ -457,6 +549,217 @@ const PROGRESS = [
   { id: "dev12",      label: "Met the Developer in Hell 12",      gives: "Balance Alteration level 2", req: ["dev6"], indent: true },
 ];
 const PROG_BY_ID = new Map(PROGRESS.map(p => [p.id, p]));
+
+// Equipment. Names, stats and prices are the game's own (resources/equipment, resources/matrices).
+// price: the Matter shop sells it. Items without a price are found during runs.
+// alias: the item's Spanish and original names, which also work when typed.
+// reality: stats grow with the item's Reality level. hell: stats grow with its Hell level.
+// stats: atk/hp/def/lck are flat, with P in percent, with L per player level (matrices).
+const EQUIPMENT = {
+  matrix: [
+    // Sold in the Matter shop
+    { id: "shop_matrix_assault", name: "Assault Matrix", price: 175000, stats: { atkL: 3, hpL: 2, defL: 1, lckL: 1 } },
+    { id: "shop_matrix_guardian", name: "Guardian Matrix", price: 175000, stats: { atkL: 2, hpL: 3, defL: 3, lckL: 2 } },
+    { id: "shop_matrix_predateur", name: "Predator Matrix", price: 10000000, stats: { atkL: 4, hpL: 3, defL: 3, lckL: 3 } },
+    { id: "shop_matrix_supremacy", name: "Supremacy Matrix", price: 100000000, stats: { atkL: 5, hpL: 5, defL: 5, lckL: 5 } },
+    { id: "shop_matrix_lucky", name: "Lucky Matrix", price: 100000000, stats: { atkL: 4, hpL: 5, defL: 5, lckL: 7 } },
+    { id: "shop_matrix_resilience", name: "Resilience Matrix", price: 100000000, stats: { atkL: 4, hpL: 6, defL: 7, lckL: 4 } },
+    { id: "shop_matrix_dominion", name: "Dominion Matrix", price: 1000000000, stats: { atkL: 7, hpL: 5, defL: 5, lckL: 6 } },
+    { id: "shop_matrix_forteresse", name: "Fortress Matrix", price: 1000000000, stats: { atkL: 5, hpL: 7, defL: 8, lckL: 7 } },
+    { id: "shop_matrix_conquete", name: "Conquest Matrix", price: 50000000000, stats: { atkL: 9, hpL: 6, defL: 5, lckL: 6 } },
+    { id: "shop_matrix_harmonie", name: "Harmony Matrix", price: 50000000000, stats: { atkL: 7, hpL: 7, defL: 7, lckL: 7 } },
+    { id: "shop_matrix_annihilation", name: "Annihilation Matrix", price: 300000000000, stats: { atkL: 12, hpL: 6, defL: 6, lckL: 6 } },
+    { id: "shop_matrix_eternite", name: "Eternity Matrix", price: 300000000000, stats: { atkL: 9, hpL: 12, defL: 12, lckL: 9 } },
+    { id: "shop_matrix_apocalypse", name: "Apocalypse Matrix", price: 1000000000000, stats: { atkL: 28, hpL: 15, defL: 14, lckL: 15 } },
+    { id: "shop_matrix_transcendance", name: "Transcendence Matrix", price: 1000000000000, stats: { atkL: 14, hpL: 22, defL: 24, lckL: 20 } },
+    // Found during runs
+    { id: "matrix_base", name: "Basic Matrix", alias: ["Matriz básica"], reality: true, stats: { atkL: 1, hpL: 1, defL: 1, lckL: 1 } },
+    { id: "matrix_neutrino", name: "Neutrino Matrix", alias: ["Matriz de neutrino", "Matrice Neutrino"], reality: true, stats: { atkL: 2, hpL: 1, defL: 1, lckL: 1 } },
+    { id: "matrix_adn", name: "DNA Matrix", alias: ["Matriz de ADN", "Matrice ADN"], reality: true, stats: { atkL: 3, hpL: 3, defL: 2, lckL: 2 } },
+    { id: "matrix_deathstar", name: "Death Moon", alias: ["Luna de la Muerte", "Etoile de la Mort"], reality: true, stats: { atkL: 8, hpL: 6, defL: 6, lckL: 6 } },
+    { id: "matrix_eternel_encoded", name: "Encoded Matrix", alias: ["Matriz codificada"], reality: true, stats: { atkL: 7, hpL: 7, defL: 7, lckL: 7 } },
+    { id: "matrix_serpent_corail", name: "Coral Snake", alias: ["Serpiente Coral", "Serpent corail"], reality: true, stats: { atkL: 6, hpL: 4, defL: 6, lckL: 4 } },
+    { id: "matrix_bombardier", name: "Stealth Bomber", alias: ["Bombardero Furtivo", "Bombardier furtif"], reality: true, stats: { atkL: 7, hpL: 7, defL: 7, lckL: 4 } },
+    { id: "matrix_trou_noir", name: "Black Hole", alias: ["Agujero Negro", "Trou Noir"], reality: true, stats: { atkL: 9, hpL: 8, defL: 8, lckL: 8 } },
+    { id: "matrix_univers", name: "Universe", alias: ["Universo", "Univers"], reality: true, stats: { atkL: 11, hpL: 11, defL: 11, lckL: 11 } },
+    { id: "matrix_pvp_planetaire", name: "Planetary Matrix", alias: ["Matriz planetaria", "Matrice Planétaire"], stats: { atkL: 42, hpL: 42, defL: 42, lckL: 42 } },
+    { id: "matrix_pvp_infini", name: "Infinity Matrix", alias: ["Matriz del infinito", "Matrice Infini"], stats: { atkL: 88, hpL: 88, defL: 88, lckL: 88 } },
+    { id: "matrix_eternel_oubli", name: "Oblivion", alias: ["Olvido", "Oubli"], stats: { atkL: 33, hpL: 33, defL: 33, lckL: 33 } },
+    { id: "matrix_eternel_demon", name: "Inner Demon", alias: ["Demonio Interior", "Démon intérieur"], hell: true, stats: { atkL: 35, hpL: 30, defL: 30, lckL: 30 } },
+    { id: "matrix_eternel_paix", name: "Inner Peace", alias: ["Paz Interior", "Paix intérieur"], hell: true, stats: { atkL: 33, hpL: 40, defL: 40, lckL: 40 } },
+    { id: "matrix_eternel_cycle", name: "Absolute Cycle", alias: ["Ciclo Absoluto", "Cycle Absolu"], hell: true, stats: { atkL: 33, hpL: 33, defL: 33, lckL: 33 } },
+  ],
+  core: [
+    // Sold in the Matter shop
+    { id: "shop_shard_fury", name: "Shard of Fury", price: 5000, stats: { atk: 35, atkP: 30 } },
+    { id: "shop_edge_fury", name: "Edge of Fury", price: 50000, stats: { atk: 100, atkP: 60 } },
+    { id: "shop_fang_fury", name: "Fang of Fury", price: 500000, stats: { atk: 200, atkP: 100 } },
+    { id: "shop_blade_fury", name: "Blade of Fury", price: 2000000, stats: { atk: 400, atkP: 150 } },
+    { id: "shop_storm_fury", name: "Storm of Fury", price: 10000000, stats: { atk: 1200, atkP: 300 } },
+    { id: "shop_cataclysm_fury", name: "Cataclysm of Fury", price: 100000000, stats: { atk: 3500, atkP: 380 } },
+    { id: "shop_oblivion_fury", name: "Oblivion of Fury", price: 2000000000, stats: { atk: 10000, atkP: 500 } },
+    { id: "shop_singularity_fury", name: "Singularity of Fury", price: 50000000000, stats: { atk: 20000, atkP: 700 } },
+    { id: "shop_infinity_fury", name: "Infinity of Fury", price: 300000000000, stats: { atk: 50000, atkP: 1000 } },
+    { id: "shop_eternity_fury", name: "Eternity of Fury", price: 1000000000000, stats: { atk: 150000, atkP: 1500 } },
+    { id: "shop_absolute_fury", name: "Absolute of Fury", price: 3000000000000, stats: { atk: 500000, atkP: 3000 } },
+    // Found during runs
+    { id: "noyau_lithium", name: "Lithium", alias: ["Litio"], reality: true, stats: { atk: 10, atkP: 55 } },
+    { id: "noyau_mitochondrie", name: "Mitochondria", alias: ["Mitocondria", "Mitochondrie"], reality: true, stats: { atk: 300, atkP: 200, aspd: 10 } },
+    { id: "noyau_espadon", name: "Swordfish", alias: ["Pez espada", "Espadon"], reality: true, stats: { atk: 2000, atkP: 300, aspd: 15 } },
+    { id: "noyau_tank_capitaine", name: "Captain's Tank", alias: ["Tanque del Capitán", "Tank Capitaine"], reality: true, stats: { atk: 2500, atkP: 340, dmg: 20 } },
+    { id: "noyau_navire_amiral", name: "Flagship", alias: ["Buque insignia", "Navire-amiral"], reality: true, stats: { atk: 4000, atkP: 400 } },
+    { id: "noyau_station_orbitale", name: "Orbital Station", alias: ["Estación orbital", "Station orbitale"], reality: true, stats: { atk: 7000, atkP: 450 } },
+    { id: "noyau_jupiter", name: "Jupiter", alias: ["Júpiter"], reality: true, stats: { atk: 15000, atkP: 550 } },
+    { id: "noyau_sword_constelation", name: "Sword Constellation", alias: ["Constelación Espada", "Sword Constelation"], reality: true, stats: { atk: 80000, atkP: 900, dmg: 30 } },
+    { id: "noyau_multivers", name: "Multiverse", alias: ["Multiverso", "Multivers"], reality: true, stats: { atk: 400000, atkP: 1500, dmg: 40 } },
+    { id: "noyau_eternel_pvp_cellulaire", name: "Cellular Core", alias: ["Núcleo celular", "Noyau Cellulaire"], stats: { atk: 10000, atkP: 4500, xp: 25 } },
+    { id: "noyau_elite_chaotic_univers", name: "Chaotic Univers", hell: true, stats: { atkP: 6000, xp: 20, odmg: 10, dmg: 150 } },
+    { id: "noyau_eternel_orgueil", name: "Pride", alias: ["Soberbia", "Orgueil"], hell: true, stats: { atkP: 5500, xp: 10, dmg: 150 } },
+    { id: "noyau_eternel_pulsion_noire", name: "Dark Impulse", alias: ["Impulso Oscuro", "Pulsion Noire"], stats: { atkP: 5000, dmg: 100 } },
+  ],
+  heart: [
+    // Sold in the Matter shop
+    { id: "shop_shard_aegis", name: "Shard of Aegis", price: 5000, stats: { hp: 35, def: 35, hpP: 30, defP: 30 } },
+    { id: "shop_edge_aegis", name: "Edge of Aegis", price: 50000, stats: { hp: 100, def: 100, hpP: 60, defP: 60 } },
+    { id: "shop_fang_aegis", name: "Fang of Aegis", price: 500000, stats: { hp: 200, def: 200, hpP: 100, defP: 100 } },
+    { id: "shop_blade_aegis", name: "Blade of Aegis", price: 2000000, stats: { hp: 400, def: 400, hpP: 150, defP: 150 } },
+    { id: "shop_storm_aegis", name: "Storm of Aegis", price: 10000000, stats: { hp: 1200, def: 1200, hpP: 300, defP: 300 } },
+    { id: "shop_cataclysm_aegis", name: "Cataclysm of Aegis", price: 100000000, stats: { hp: 3500, def: 3500, hpP: 380, defP: 380 } },
+    { id: "shop_oblivion_aegis", name: "Oblivion of Aegis", price: 2000000000, stats: { hp: 10000, def: 10000, hpP: 500, defP: 500 } },
+    { id: "shop_singularity_aegis", name: "Singularity of Aegis", price: 50000000000, stats: { hp: 20000, def: 20000, hpP: 700, defP: 700 } },
+    { id: "shop_infinity_aegis", name: "Infinity of Aegis", price: 300000000000, stats: { hp: 50000, def: 50000, hpP: 1000, defP: 1000 } },
+    { id: "shop_eternity_aegis", name: "Eternity of Aegis", price: 1000000000000, stats: { hp: 150000, def: 150000, hpP: 1500, defP: 1500 } },
+    { id: "shop_absolute_aegis", name: "Absolute of Aegis", price: 3000000000000, stats: { hp: 500000, def: 500000, hpP: 2500, defP: 2500 } },
+    // Found during runs
+    { id: "coeur_fer", name: "Iron", alias: ["Hierro", "Fer"], reality: true, stats: { hp: 30, def: 60, hpP: 40, defP: 55 } },
+    { id: "coeur_tardigrade", name: "Tardigrade", alias: ["Tardígrado"], reality: true, stats: { hp: 1400, def: 1000, hpP: 270, defP: 260 } },
+    { id: "coeur_zodiac", name: "Zodiac", reality: true, stats: { hp: 2200, hpP: 320, defP: 300, crit: 5 } },
+    { id: "coeur_corvette_capitaine", name: "Captain's Corvette", alias: ["Corbeta del Capitán", "Corvette du Capitaine"], reality: true, stats: { hp: 2500, hpP: 420, defP: 280, mspd: 8 } },
+    { id: "coeur_cuirasse_blinde", name: "Armored Battleship", alias: ["Acorazado blindado", "Cuirasse blinde"], reality: true, stats: { hp: 5000, def: 3000, hpP: 380, defP: 420 } },
+    { id: "coeur_titan_mecanique", name: "Mechanical Titan", alias: ["Titán Mecánico", "Titan Mecanique"], reality: true, stats: { hp: 6000, def: 4000, hpP: 420, defP: 450, aspd: 10 } },
+    { id: "coeur_cuirasse_stellaire", name: "Stellar Battleship", alias: ["Acorazado estelar", "Cuirasse stellaire"], reality: true, stats: { hp: 8000, def: 5000, hpP: 520, defP: 520 } },
+    { id: "coeur_la_lune", name: "Luna", alias: ["La Lune"], reality: true, stats: { hp: 10000, def: 7000, hpP: 580, defP: 580, steal: 1 } },
+    { id: "noyau_le_soleil", name: "The Sun", alias: ["El Sol", "Le Soleil"], reality: true, stats: { hp: 20000, def: 15000, hpP: 700, defP: 700 } },
+    { id: "noyau_galaxy", name: "Galaxy", alias: ["Galaxia"], reality: true, stats: { hp: 20000, def: 15000, hpP: 1100, defP: 1100, res: 5 } },
+    { id: "coeur_dark_multivers", name: "Dark Multiverse", alias: ["Multiverso Oscuro", "Dark Multivers"], reality: true, stats: { hp: 400000, def: 400000, hpP: 1500, defP: 1500, res: 5 } },
+    { id: "coeur_eternel_pvp_moleculaire", name: "Molecular Shield", alias: ["Escudo molecular", "Bouclier Moleculaire"], stats: { hp: 10000, def: 10000, hpP: 4000, defP: 4000, xp: 25 } },
+    { id: "coeur_elite_devouring_multiverse", name: "Devouring Multiverse", hell: true, stats: { hpP: 6000, defP: 6000, life: 40, xp: 20, res: 15, ores: 10 } },
+    { id: "coeur_eternel_gourmandise", name: "Gluttony", alias: ["Gula", "Gourmandise"], hell: true, stats: { hpP: 5500, defP: 5500, life: 40, xp: 10, res: 15 } },
+    { id: "coeur_eternel_lueur_sereine", name: "Bright Serenity", alias: ["Resplandor Sereno", "Lueur Sereine"], stats: { hpP: 5000, defP: 5000, life: 30, res: 10 } },
+  ],
+  element: [
+    // Sold in the Matter shop
+    { id: "shop_glint_power", name: "Glint of Power", price: 500, stats: { atk: 10 } },
+    { id: "shop_glint_vitality", name: "Glint of Vitality", price: 500, stats: { hp: 10 } },
+    { id: "shop_glint_protection", name: "Glint of Protection", price: 500, stats: { def: 10 } },
+    { id: "shop_glint_fortune", name: "Glint of Fortune", price: 500, stats: { lck: 10 } },
+    { id: "shop_sparkle_power", name: "Sparkle of Power", price: 2500, stats: { atk: 25 } },
+    { id: "shop_sparkle_vitality", name: "Sparkle of Vitality", price: 2500, stats: { hp: 25 } },
+    { id: "shop_sparkle_protection", name: "Sparkle of Protection", price: 2500, stats: { def: 25 } },
+    { id: "shop_sparkle_fortune", name: "Sparkle of Fortune", price: 2500, stats: { lck: 25 } },
+    { id: "shop_gleam_power", name: "Gleam of Power", price: 10000, stats: { atk: 50 } },
+    { id: "shop_gleam_vitality", name: "Gleam of Vitality", price: 10000, stats: { hp: 50 } },
+    { id: "shop_gleam_protection", name: "Gleam of Protection", price: 10000, stats: { def: 50 } },
+    { id: "shop_gleam_fortune", name: "Gleam of Fortune", price: 10000, stats: { lck: 50 } },
+    { id: "shop_shimmer_power", name: "Shimmer of Power", price: 50000, stats: { atk: 200 } },
+    { id: "shop_shimmer_vitality", name: "Shimmer of Vitality", price: 50000, stats: { hp: 200 } },
+    { id: "shop_shimmer_protection", name: "Shimmer of Protection", price: 50000, stats: { def: 200 } },
+    { id: "shop_shimmer_fortune", name: "Shimmer of Fortune", price: 50000, stats: { lck: 200 } },
+    { id: "shop_radiance_power", name: "Radiance of Power", price: 200000, stats: { atk: 500 } },
+    { id: "shop_radiance_vitality", name: "Radiance of Vitality", price: 200000, stats: { hp: 500 } },
+    { id: "shop_radiance_protection", name: "Radiance of Protection", price: 200000, stats: { def: 500 } },
+    { id: "shop_radiance_fortune", name: "Radiance of Fortune", price: 200000, stats: { lck: 500 } },
+    { id: "shop_brilliance_power", name: "Brilliance of Power", price: 500000, stats: { atk: 1000 } },
+    { id: "shop_brilliance_vitality", name: "Brilliance of Vitality", price: 500000, stats: { hp: 1000 } },
+    { id: "shop_brilliance_protection", name: "Brilliance of Protection", price: 500000, stats: { def: 1000 } },
+    { id: "shop_brilliance_fortune", name: "Brilliance of Fortune", price: 500000, stats: { lck: 1000 } },
+    { id: "shop_blaze_power", name: "Blaze of Power", price: 1000000, stats: { atk: 2500 } },
+    { id: "shop_blaze_vitality", name: "Blaze of Vitality", price: 1000000, stats: { hp: 2500 } },
+    { id: "shop_blaze_protection", name: "Blaze of Protection", price: 1000000, stats: { def: 2500 } },
+    { id: "shop_blaze_fortune", name: "Blaze of Fortune", price: 1000000, stats: { lck: 2500 } },
+    { id: "shop_multishot_element", name: "Prism of Splitting", price: 1000000, stats: { proj: 1 } },
+    { id: "shop_lifesteal_element", name: "Siphon of Vitae", price: 1200000, stats: { steal: 1 } },
+    { id: "shop_xp_element", name: "Catalyst of Growth", price: 1500000, stats: { xp: 15 } },
+    { id: "shop_meteor_element", name: "Meteor", price: 5000000, stats: { atk: 5000, dmg: 20 } },
+    { id: "shop_nebula_element", name: "Nebula", price: 20000000, stats: { hp: 10000, def: 10000, hpP: 50 } },
+    { id: "shop_quasar_element", name: "Quasar", price: 100000000, stats: { atk: 20000, atkP: 50, crit: 5 } },
+    { id: "shop_pulsar_element", name: "Pulsar", price: 500000000, stats: { hp: 30000, def: 30000, defP: 50, mspd: 5 } },
+    { id: "shop_zenith_power", name: "Zenith of Power", price: 1000000000, stats: { atk: 100000 } },
+    { id: "shop_zenith_vitality", name: "Zenith of Vitality", price: 1000000000, stats: { hp: 100000 } },
+    { id: "shop_zenith_protection", name: "Zenith of Protection", price: 1000000000, stats: { def: 100000 } },
+    { id: "shop_zenith_fortune", name: "Zenith of Fortune", price: 1000000000, stats: { lck: 100000 } },
+    { id: "shop_supernova_element", name: "Supernova", price: 1000000000, stats: { crit: 5, proj: 1, dmg: 20 } },
+    { id: "shop_event_scanner", name: "Event Scanner", price: 2000000000, stats: { event: 1 } },
+    { id: "shop_singularity_element", name: "Singularity", price: 10000000000, stats: { atkP: 50, hpP: 50, defP: 50, lckP: 50 } },
+    { id: "shop_xp_element_2", name: "Catalyst of Ascension", price: 50000000000, stats: { xp: 30 } },
+    { id: "shop_loot_scanner", name: "Loot Scanner", price: 1000000000000, stats: { loot: 1 } },
+    { id: "shop_chrono_shard", name: "Chrono Shard", price: 2000000000000, stats: { aspd: 30 } },
+    { id: "shop_devastation_core", name: "Devastation Core", price: 2000000000000, stats: { dmg: 50 } },
+    { id: "shop_aegis_resolve", name: "Aegis of Resolve", price: 2000000000000, stats: { res: 10 } },
+    { id: "shop_catalyst_beyond", name: "Catalyst of Beyond", price: 2000000000000, stats: { xp: 30 } },
+    { id: "shop_chrono_singularity", name: "Chrono Singularity", price: 10000000000000, stats: { aspd: 40 } },
+    { id: "shop_annihilation_matrix", name: "Annihilation Matrix", price: 10000000000000, stats: { dmg: 100 } },
+    { id: "shop_fortress_eternity", name: "Fortress of Eternity", price: 10000000000000, stats: { res: 15 } },
+    { id: "shop_catalyst_infinity", name: "Catalyst of Infinity", price: 10000000000000, stats: { xp: 40 } },
+    // Found during runs
+    { id: "elem_photon", name: "Photon", alias: ["Fotón"], reality: true, stats: { lck: 3, crit: 5, cdmg: 25, mspd: 8 } },
+    { id: "elem_neutron", name: "Neutron", alias: ["Neutrón"], reality: true, stats: { atk: 3, atkP: 5, size: 15, dmg: 10 } },
+    { id: "elem_positron", name: "Positron", alias: ["Positrón"], reality: true, stats: { xp: 10 } },
+    { id: "elem_deuterium", name: "Deuterium", alias: ["Deuterio"], reality: true, stats: { hp: 25, hpP: 5, defP: 5 } },
+    { id: "elem_ozone", name: "Ozone", alias: ["Ozono"], reality: true, stats: { atkP: 10, aspd: 10 } },
+    { id: "elem_peptide", name: "Peptide", alias: ["Péptido"], reality: true, stats: { xp: 10, matter: 10 } },
+    { id: "elem_goldfish", name: "Goldfish", alias: ["Pez dorado", "GoldFish"], reality: true, stats: { xp: 15, endergy: 10 } },
+    { id: "elem_coccinelle", name: "Ladybug", alias: ["Mariquita", "Coccinelle"], reality: true, stats: { lckP: 15, xp: 15 } },
+    { id: "elem_poisson_clown", name: "Clownfish", alias: ["Pez payaso", "Poisson-clown"], reality: true, stats: { crit: 5, xp: 20 } },
+    { id: "elem_officier", name: "Officer", alias: ["Oficial", "Officier"], reality: true, stats: { matter: 15, endergy: 10 } },
+    { id: "elem_tortue_rare", name: "Race Turtle", alias: ["Tortuga de Raza", "Tortue de Race"], reality: true, stats: { xp: 25, mspd: 5 } },
+    { id: "elem_sous_marin", name: "Submarine", alias: ["Submarino", "Sous-marin"], reality: true, stats: { aspd: 10, dmg: 20 } },
+    { id: "elem_porte_avions", name: "Aircraft Carrier", alias: ["Portaaviones", "Porte-Avions"], reality: true, stats: { proj: 1, dmg: 20 } },
+    { id: "elem_forteresse", name: "Fortress Ship", alias: ["Nave fortaleza", "Vaisseau-forteresse"], reality: true, stats: { hpP: 50, dmg: 20 } },
+    { id: "elem_la_terre", name: "Terra", alias: ["La Terre"], reality: true, stats: { xp: 10, loot: 1 } },
+    { id: "elem_monstre_cosmic", name: "Cosmic Monster", alias: ["Monstruo Cósmico", "Monstre Cosmic"], reality: true, stats: { event: 1, endergy: 10 } },
+    { id: "elem_civilisation_II", name: "Type II Civilization", alias: ["Civilización Tipo II", "Civilisation de Type II"], reality: true, stats: { xp: 20, endergy: 15 } },
+    { id: "elem_etoiles_jumelles", name: "Twin Stars", alias: ["Estrellas Gemelas", "Etoiles Jumelles"], reality: true, stats: { hpP: 50, defP: 50, res: 5 } },
+    { id: "elem_amas_cosmic", name: "Cosmic Cluster", alias: ["Cúmulo Cósmico", "Amas Cosmic"], reality: true, stats: { steal: 1, res: 5, event: 1 } },
+    { id: "elem_civilisation_III", name: "Type III Civilization", alias: ["Civilización Tipo III", "Civilisation de Type III"], reality: true, stats: { xp: 25, res: 5 } },
+    { id: "elem_horde_cosmic", name: "Cosmic Monster Horde", alias: ["Horda de Monstruos Cósmicos", "Horde Cosmic"], reality: true, stats: { event: 1, matter: 20, endergy: 20 } },
+    { id: "noyau_aberration_cosmic", name: "Cosmic Aberration", alias: ["Aberración Cósmica", "Aberration Cosmique"], reality: true, stats: { xp: 25, event: 1, loot: 1 } },
+    { id: "elem_civilisation_IV", name: "Type IV Civilization", alias: ["Civilización Tipo IV", "Civilisation de Type IV"], reality: true, stats: { atk: 20000, atkP: 300, crit: 10, cdmg: 20, aspd: 10 } },
+    { id: "noyau_end_deus", name: "Everything and Nothing", reality: true, stats: { xp: 30, event: 2, loot: 1, endergy: 30 } },
+    { id: "noyau_end_deus_hell", name: "Everything and Nothing", reality: true, stats: { xp: 40, event: 3, loot: 2, endergy: 40 } },
+    { id: "noyau_end_deus_hell_x", name: "Everything and Nothing", reality: true, stats: { xp: 50, event: 4, loot: 2, endergy: 50 } },
+    { id: "elem_r2_civilisation", name: "R² Civilization", alias: ["Civilización R²", "R² Civilisation"], reality: true, stats: { atkP: 100, xp: 25, dmg: 15 } },
+    { id: "elem_eternel_xp", name: "Eternal Light", alias: ["Luz eterna", "Lumiere Eternelle"], stats: { xp: 20 } },
+    { id: "elem_storyteller", name: "Storyteller", stats: { endergy: 200 } },
+    { id: "elem_eternel_pvp_organique", name: "Organic Essence", alias: ["Esencia orgánica", "Essence Organique"], stats: { xp: 50, matter: 50, endergy: 50 } },
+    { id: "elem_eternel_pvp_humain", name: "Human Will", alias: ["Voluntad humana", "Volonte Humaine"], stats: { atkP: 100, crit: 5, xp: 55, cdmg: 40, dmg: 20, event: 1 } },
+    { id: "elem_eternel_pvp_solaire", name: "Solar Nova", alias: ["Nova solar", "Nova Solaire"], stats: { hp: 20000, def: 20000, hpP: 800, defP: 800, xp: 60 } },
+    { id: "elem_eternel_pvp_galactique", name: "Galactic Force", alias: ["Fuerza galáctica", "Force Galactique"], stats: { crit: 15, xp: 65, cdmg: 100, aspd: 25, dmg: 50 } },
+    { id: "elem_eternel_pvp_cosmique", name: "Cosmic Singularity", alias: ["Singularidad cósmica", "Singularité Cosmique"], stats: { xp: 70, event: 2, loot: 2, matter: 50, endergy: 50 } },
+    { id: "element_eternel_glitch_0", name: "Absolute 0", alias: ["0 Absoluto", "0 Absolu"], reality: true, stats: { atkP: 50, lckP: 50, dmg: 10 } },
+    { id: "element_eternel_glitch_1", name: "Absolute 1", alias: ["1 Absoluto", "1 Absolu"], reality: true, stats: { hpP: 50, defP: 50, res: 5 } },
+    { id: "element_eternel_8bits", name: "8-bits", reality: true, stats: { aspd: 10, proj: 1 } },
+    { id: "element_eternel_16bits", name: "16-bits", reality: true, stats: { crit: 5, cdmg: 20, dmg: 15 } },
+    { id: "elem_elite_joe_crusher", name: "Lt. John Crusher", hell: true, stats: { cdmg: 50, dmg: 100 } },
+    { id: "elem_elite_endergized_hero", name: "Endergized Hero", hell: true, stats: { xp: 60, event: 2, loot: 1 } },
+    { id: "elem_elite_concordia", name: "Concordia", hell: true, stats: { mspd: 10, aspd: 30, dmg: 50, matter: 40, endergy: 40 } },
+    { id: "elem_elite_guepard", name: "Cheetah", alias: ["Guepardo", "Guépard"], hell: true, stats: { atkP: 600, xp: 55, aspd: 20 } },
+    { id: "elem_elite_baleine", name: "Whale", alias: ["Ballena", "Baleine"], hell: true, stats: { hpP: 800, defP: 800, xp: 55, size: 20 } },
+    { id: "elem_elite_heliporteur", name: "Helicarrier", alias: ["Héliporteur"], hell: true, stats: { xp: 55, aspd: 10, size: 10, event: 1, loot: 2 } },
+    { id: "elem_elite_or", name: "Gold", alias: ["Oro", "Or"], hell: true, stats: { xp: 55, event: 2, loot: 2 } },
+    { id: "elem_elite_dragon_constellation", name: "Dragon Constellation", hell: true, stats: { atkP: 1200, hpP: 1200, defP: 1200, lckP: 800, xp: 55, event: 1 } },
+    { id: "elem_elite_gargantua_galaxy", name: "Gargantua Galaxy", hell: true, stats: { life: 50, xp: 55, dmg: 50, loot: 1, matter: 50, endergy: 50 } },
+    { id: "elem_eternel_chronovore", name: "Chronovore", alias: ["Cronófago"], stats: { atkP: 600, lckP: 600, dmg: 40 } },
+    { id: "elem_eternel_convergence", name: "Convergence", alias: ["Convergencia"], stats: { hpP: 1000, defP: 1000, life: 30 } },
+    { id: "elem_eternel_nexus", name: "Nexus", stats: { hpP: 800, defP: 800, xp: 40, res: 10 } },
+    { id: "elem_eternel_antithese", name: "Antithesis", alias: ["Antítesis", "Antithèse"], stats: { hpP: 500, xp: 40, event: 1, loot: 1 } },
+    { id: "elem_eternel_paresse", name: "Sloth", alias: ["Pereza", "Paresse"], hell: true, stats: { hpP: 800, defP: 800, xp: 40, res: 15 } },
+    { id: "elem_eternel_luxure", name: "Lust", alias: ["Lujuria", "Luxure"], hell: true, stats: { atkP: 1200, crit: 10, cdmg: 80 } },
+    { id: "elem_eternel_colere", name: "Wrath", alias: ["Ira", "Colère"], hell: true, stats: { atkP: 1200, cdmg: 120, dmg: 60 } },
+    { id: "elem_eternel_envie", name: "Envy", alias: ["Envidia", "Envie"], hell: true, stats: { hpP: 600, xp: 50, event: 1, loot: 1 } },
+    { id: "elem_eternel_avarice", name: "Greed", alias: ["Avaricia", "Avarice"], hell: true, stats: { xp: 40, loot: 1, matter: 40, endergy: 40 } },
+  ],
+};
 
 // Balance Alteration (metacoin upgrade): per-level factor for fusions. (balance_alter_mult_for_id)
 const BALANCE_FIXED = new Set(["cosmic nova"]);
@@ -858,6 +1161,244 @@ function solve(owned) {
   return result;
 }
 
+// ---------- Equipment: solver ----------
+// Formulas: scripts/game_manager.gd (update_derived_stats, add_xp, add_gold, add_endergy, take_damage).
+const EQ_SLOTS = [
+  { id: "matrix",  label: "Matrix",   many: "Matrices" },
+  { id: "core",    label: "Core",     many: "Cores" },
+  { id: "heart",   label: "Heart",    many: "Hearts" },
+  { id: "element", label: "Element",  many: "Elements" },
+];
+const EQ_BY_ID = new Map(EQ_SLOTS.flatMap(s => EQUIPMENT[s.id].map(i => [i.id, Object.assign(i, { slot: s.id })])));
+// The same item gets better at higher Hell levels; the new version replaces the old one.
+const END_DEUS = [
+  { id: "noyau_end_deus",        label: "Normal" },
+  { id: "noyau_end_deus_hell",   label: "Hell 1–9" },
+  { id: "noyau_end_deus_hell_x", label: "Hell 10+" },
+];
+const isEndDeus = id => END_DEUS.some(v => v.id === id);
+
+// Bonuses that count as soon as the item is owned, equipped or not. (PVP_PASSIVES, PVP_PASSIVE_PER_LEVEL)
+const EQ_PASSIVES = {
+  elem_eternel_xp: { xp: 10 },
+  coeur_eternel_pvp_moleculaire: { hpP: 100, defP: 100 },
+  noyau_eternel_pvp_cellulaire: { atkP: 100 },
+  elem_eternel_pvp_organique: { endergy: 25, matter: 25 },
+  elem_eternel_pvp_humain: { atkP: 200, cdmg: 10 },
+  elem_eternel_pvp_solaire: { hpP: 300, defP: 300 },
+  elem_eternel_pvp_galactique: { atkP: 300, crit: 5, cdmg: 25 },
+  elem_eternel_pvp_cosmique: { xp: 25, endergy: 50, matter: 50, loot: 1 },
+  matrix_pvp_planetaire: { atkL: 5, hpL: 5, defL: 5, lckL: 5 },
+};
+
+const EQ_MAIN = new Set(["atk", "hp", "def", "lck", "atkP", "hpP", "defP", "lckP"]);
+const EQ_PER_LEVEL = new Set(["atkL", "hpL", "defL", "lckL"]);
+const EQ_UNSCALED = new Set(["steal", "proj", "odmg", "ores", "event", "loot"]); // no Reality, Hell or Absolute bonus
+const round1 = v => Math.round(v * 10) / 10;
+
+// An owned item's real stats at its Reality and Hell levels. own: { id, rl, hl }, all: Map of id -> own.
+function eqStats(own, all) {
+  const item = EQ_BY_ID.get(own.id);
+  const rl = item.reality ? own.rl || 0 : 0;
+  const sin = item.hell ? 1 + 0.1 * ((own.hl || 1) - 1) : 1;
+  const out = {};
+  for (const [k, v] of Object.entries(item.stats)) {
+    out[k] = EQ_UNSCALED.has(k) ? v : v * sin * (1 + (EQ_MAIN.has(k) ? 0.5 : 0.25) * rl);
+  }
+  // Fixed extras that come from owning another item. They get no Absolute bonus.
+  const fixed = {};
+  const hellOf = id => (all.has(id) ? all.get(id).hl || 1 : 0);
+  if (own.id === "noyau_elite_chaotic_univers") fixed.atkP = 100 * hellOf("noyau_eternel_orgueil");
+  if (own.id === "coeur_elite_devouring_multiverse") fixed.hpP = fixed.defP = 100 * hellOf("coeur_eternel_gourmandise");
+  if (own.id === "matrix_eternel_cycle") {
+    const infinity = all.has("matrix_pvp_infini") ? 10 : 0;
+    fixed.atkL = hellOf("matrix_eternel_demon") + infinity;
+    fixed.hpL = fixed.defL = fixed.lckL = hellOf("matrix_eternel_paix") + infinity;
+  }
+  return { stats: out, fixed };
+}
+
+// Best sets for one goal ("xp", "matter" or "endergy").
+// owned: [{ id, rl, hl }]. opt: { slots, level, matter, luck, abs: { core, heart, e1, e2 } }
+//   matter / luck: % bonuses from outside equipment (they change how much luck is worth).
+function solveEquipment(goal, owned, opt) {
+  const all = new Map(owned.map(o => [o.id, o]));
+  const items = owned.map(o => ({ id: o.id, slot: EQ_BY_ID.get(o.id).slot, ...eqStats(o, all) }));
+  const of = slot => items.filter(i => i.slot === slot);
+  const L = opt.level;
+  const abs = { core: 0, heart: 0, e1: 0, e2: 0, ...opt.abs };
+  const elemFactor = Array.from({ length: opt.slots }, (_, i) => 1 + (i === 0 ? abs.e1 : i === 1 ? abs.e2 : 0) / 100);
+
+  // What an item adds in a slot with an Absolute factor. The game rounds each stat to 0.1.
+  const memo = new Map();
+  const adds = (item, f) => {
+    const key = item.id + "|" + f;
+    if (memo.has(key)) return memo.get(key);
+    const r = {};
+    for (const [k, v] of Object.entries(item.stats)) {
+      r[k] = EQ_UNSCALED.has(k) || EQ_PER_LEVEL.has(k) ? v : round1(v * f);
+    }
+    for (const [k, v] of Object.entries(item.fixed)) r[k] = (r[k] || 0) + v;
+    memo.set(key, r);
+    return r;
+  };
+  const sum = (t, r) => { for (const k in r) t[k] = (t[k] || 0) + r[k]; };
+
+  const passive = {};
+  for (const id in EQ_PASSIVES) if (all.has(id)) sum(passive, EQ_PASSIVES[id]);
+
+  // An ordinary enemy at the player's level, used to weigh luck and defence.
+  const enemyGold = 18 + 2 * L + 2.5 * Math.sqrt(L);
+  const enemyHit = (20 + 5 * L + 0.005 * L * L) * (L >= 200000 ? 0.55 : L >= 8000 ? 0.85 : 1);
+  const matterGain = t => {
+    const luck = (10 + (t.lckL || 0) * L + (t.lck || 0)) * (1 + ((t.lckP || 0) + opt.luck) / 100);
+    const luckMult = 1 + Math.min(luck, 2 * enemyGold) / enemyGold;
+    return { luckMult, total: (1 + ((t.matter || 0) + opt.matter) / 100) * luckMult };
+  };
+  const primary = t => (goal === "matter" ? matterGain(t).total : t[goal] || 0);
+
+  // Tie-breaker: damage per second × how long you live. Projectiles, lifesteal, events and loot
+  // only fill slots that nothing else wants, because their value depends on the run.
+  const combat = t => {
+    const g = k => t[k] || 0;
+    const stat = k => (10 + g(k + "L") * L + g(k)) * (1 + g(k + "P") / 100);
+    const crit = Math.min(5 + g("crit"), 100) / 100;
+    const dps = stat("atk") * (1 + g("dmg") / 100) * (1 + g("odmg") / 100)
+      * Math.min(1 + g("aspd") / 100, 5) * (1 + crit * (1 + g("cdmg") / 100));
+    const hit = enemyHit * (1 - Math.min(g("ores"), 90) / 100) * (1 - Math.min(g("res"), 90) / 100);
+    const life = stat("hp") * (1 + g("life") / 100) / (hit - Math.min(stat("def"), hit * 0.75));
+    const extras = 3 * g("proj") + 2 * g("event") + 2 * g("loot") + g("steal") + g("size") / 10 + g("mspd") / 10
+      + Math.log1p(g("lck")) / 10 + g("lckP") / 100 + (g("xp") + g("matter") + g("endergy")) / 10;
+    return Math.log(dps) + Math.log(life) + 1e-5 * extras;
+  };
+
+  // set: { matrix, core, heart, elements: [item | null per slot] }
+  const totals = set => {
+    const t = { ...passive };
+    if (set.matrix) sum(t, adds(set.matrix, 1));
+    if (set.core) sum(t, adds(set.core, 1 + abs.core / 100));
+    if (set.heart) sum(t, adds(set.heart, 1 + abs.heart / 100));
+    set.elements.forEach((e, i) => { if (e) sum(t, adds(e, elemFactor[i])); });
+    return t;
+  };
+
+  // Step 1: the highest possible gain. Exact: for the Elements, keep every total that is not beaten
+  // in all of the stats that matter for this goal.
+  const dims = goal === "matter" ? ["matter", "lck", "lckP"] : [goal];
+  const useful = i => dims.some(k => i.stats[k]);
+  const special = elemFactor.map((f, i) => (f > 1 ? i : -1)).filter(i => i >= 0);
+  const plainSlots = opt.slots - special.length;
+  let states = new Map([["0|0", [{ v: dims.map(() => 0), used: null }]]]); // "special slots used (bits)|plain slots used"
+  const keep = (list, n) => {
+    if (list.some(o => o.v.every((x, d) => x >= n.v[d]))) return;
+    for (let i = list.length; i--;) if (n.v.every((x, d) => x >= list[i].v[d])) list.splice(i, 1);
+    list.push(n);
+  };
+  for (const e of of("element").filter(useful)) {
+    const next = new Map([...states].map(([k, l]) => [k, [...l]]));
+    const place = (key, list, slot, f) => {
+      if (!next.has(key)) next.set(key, []);
+      const a = adds(e, f);
+      for (const s of list) keep(next.get(key), { v: s.v.map((x, d) => x + (a[dims[d]] || 0)), used: { e, slot, prev: s.used } });
+    };
+    for (const [key, list] of states) {
+      const [bits, n] = key.split("|").map(Number);
+      special.forEach((slot, b) => { if (!(bits & (1 << b))) place(`${bits | (1 << b)}|${n}`, list, slot, elemFactor[slot]); });
+      if (n < plainSlots) place(`${bits}|${n + 1}`, list, -1, 1);
+    }
+    states = next;
+  }
+  const byGoal = slot => {
+    const f = 1 + (abs[slot] || 0) / 100;
+    return of(slot).reduce((b, i) => (!b || (adds(i, f)[goal] || 0) > (adds(b, f)[goal] || 0) ? i : b), null);
+  };
+  let bestGain = -1, starts = [];
+  const matrices = goal === "matter" ? of("matrix") : of("matrix").slice(0, 1);
+  for (const matrix of matrices.length ? matrices : [null]) {
+    for (const list of states.values()) for (const s of list) {
+      const elements = elemFactor.map(() => null);
+      for (let u = s.used; u; u = u.prev) {
+        const at = u.slot >= 0 ? u.slot : elements.findIndex((x, i) => !x && !special.includes(i));
+        elements[at] = u.e;
+      }
+      const set = { matrix, core: byGoal("core"), heart: byGoal("heart"), elements };
+      const gain = primary(totals(set));
+      if (gain > bestGain + 1e-9) { bestGain = gain; starts = []; }
+      if (gain >= bestGain - 1e-9) starts.push(set);
+    }
+  }
+
+  // Step 2: without giving up any gain, swap in whatever makes the set stronger in a fight.
+  // One swap at a time can get stuck, so start from several sets that tie for the best gain,
+  // and also from sets that lean towards one kind of stat.
+  const target = bestGain - 1e-9;
+  const climb = (set, score) => {
+    let power = score(totals(set));
+    for (let round = 0; round < 200; round++) {
+      let better = null;
+      const attempt = s => {
+        const t = totals(s);
+        if (primary(t) < target) return;
+        const p = score(t);
+        if (p > (better?.power ?? power) + 1e-12) better = { set: s, power: p };
+      };
+      for (const slot of ["matrix", "core", "heart"]) for (const i of of(slot)) attempt({ ...set, [slot]: i });
+      const used = new Set(set.elements);
+      set.elements.forEach((cur, i) => {
+        for (const e of of("element")) if (!used.has(e)) attempt({ ...set, elements: set.elements.with(i, e) });
+        for (let j = i + 1; j < set.elements.length; j++) {
+          if (elemFactor[i] !== elemFactor[j]) attempt({ ...set, elements: set.elements.with(i, set.elements[j]).with(j, cur) });
+        }
+      });
+      if (!better) break;
+      ({ set, power } = better);
+    }
+    return { set, power };
+  };
+  // Other things to aim for first: each leads the search to a different starting point.
+  const leans = [["atk", "atkP", "dmg"], ["hp", "hpP", "life"], ["def", "defP", "res"], ["aspd", "crit", "cdmg"]]
+    .map(keys => t => combat(t) + keys.reduce((n, k) => n + Math.log1p(t[k] || 0), 0));
+  const step = Math.max(1, Math.floor(starts.length / 8));
+  const first = starts.filter((_, i) => i % step === 0).slice(0, 8);
+  const tries = first.map(s => climb(s, combat));
+  for (const lean of leans) tries.push(climb(climb(first[0], lean).set, combat));
+  let { set, power } = tries.reduce((a, b) => (b.power > a.power ? b : a));
+  // Matter: luck and Matter % can trade places, which may take two swaps at once.
+  for (let round = 0; goal === "matter" && round < 5; round++) {
+    const rest = of("element").filter(e => !set.elements.includes(e));
+    let better = null;
+    for (let i = 0; i < opt.slots; i++) for (let j = i + 1; j < opt.slots; j++) {
+      if (![i, j].some(k => set.elements[k] && useful(set.elements[k]))) continue;
+      const base = totals({ ...set, elements: set.elements.with(i, null).with(j, null) });
+      for (const x of rest) {
+        const withX = { ...base };
+        sum(withX, adds(x, elemFactor[i]));
+        for (const y of rest) {
+          if (x === y) continue;
+          const t = { ...withX };
+          sum(t, adds(y, elemFactor[j]));
+          if (primary(t) < target) continue;
+          const p = combat(t);
+          if (p > (better?.power ?? power) + 1e-12) better = { i, j, x, y, power: p };
+        }
+      }
+    }
+    if (!better) break;
+    ({ set, power } = climb({ ...set, elements: set.elements.with(better.i, better.x).with(better.j, better.y) }, combat));
+  }
+
+  // Show what helps the goal first. Slots with the same Absolute bonus can trade places freely.
+  const helps = e => (e ? dims.reduce((s, k) => s + (e.stats[k] ? 1e6 : 0), 0) + (e.stats[goal] || 0) : -1);
+  const order = [...set.elements.keys()].filter(i => !special.includes(i));
+  const sorted = order.map(i => set.elements[i]).sort((a, b) => helps(b) - helps(a));
+  const elements = [...set.elements];
+  order.forEach((at, i) => { elements[at] = sorted[i]; });
+  set = { ...set, elements };
+
+  const t = totals(set);
+  return { goal, set, totals: t, gain: primary(t), power, ...matterGain(t), useful: i => useful(i) || (goal === "matter" && !!i.stats.lckL) };
+}
+
 // ---------- Rendering ----------
 const $ = sel => document.querySelector(sel);
 
@@ -1205,6 +1746,7 @@ $("#settingsDlg").addEventListener("change", e => {
   sanitizeRun(false);
   saveRun();
   render();
+  if (e.target.id === "absChk") { renderGearSetup(); gearChanged(); }
 });
 $("#comboName").addEventListener("input", () => {
   settings.comboName = $("#comboName").value.trim() || "Fusion slot";
@@ -1333,6 +1875,291 @@ $("#libSave").addEventListener("click", () => {
   render();
 });
 
+// ---------- Equipment: state ----------
+// items: [{ id, rl, hl }]: owned items with their Reality and Hell levels.
+const EQ_DEFAULTS = {
+  items: [], elementSlots: 7, premiumSlot: false, level: 10000, matter: 0, luck: 0,
+  abs: { core: 0, heart: 0, e1: 0, e2: 0 },
+};
+const clampNum = (v, min, max, fallback = min) => {
+  const n = v === "" || v === null ? NaN : Number(v);
+  return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : fallback;
+};
+const newOwn = (id, rl = 0, hl = 1) => ({ id, rl: Math.round(clampNum(rl, 0, 99)), hl: Math.round(clampNum(hl, 1, 100)) });
+let gear = (() => {
+  const s = Object.assign(structuredClone(EQ_DEFAULTS), load(KEYS.equipment, {}));
+  s.abs = { ...EQ_DEFAULTS.abs, ...s.abs };
+  const seen = new Set();
+  s.items = (Array.isArray(s.items) ? s.items : [])
+    .filter(o => o && EQ_BY_ID.has(o.id) && !seen.has(o.id) && seen.add(o.id))
+    .map(o => newOwn(o.id, o.rl, o.hl));
+  return s;
+})();
+const saveGear = () => store(KEYS.equipment, gear);
+const ownsGear = id => gear.items.some(o => o.id === id);
+const eqName = id => EQ_BY_ID.get(id).name;
+
+// ---------- Equipment: names ----------
+const ROMAN = { i: 1, v: 5, x: 10, l: 50, c: 100 };
+const fromRoman = s => [...s].reduce((n, ch, i) => n + (ROMAN[ch] < (ROMAN[s[i + 1]] || 0) ? -1 : 1) * ROMAN[ch], 0);
+// Compare names without case, accents, punctuation or the ★ the game shows on Eternal items.
+const normName = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/²/g, "2").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const EQ_NAMES = new Map(); // normalized name -> [ids]
+for (const item of EQ_BY_ID.values()) {
+  if (isEndDeus(item.id) && item.id !== END_DEUS[0].id) continue; // same name: the version is picked in the list
+  for (const n of new Set([item.name, ...(item.alias || [])].map(normName))) {
+    EQ_NAMES.set(n, [...(EQ_NAMES.get(n) || []), item.id]);
+  }
+}
+// Letters that differ between two names, for typing mistakes.
+function editDistance(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length];
+}
+// What a typed name means: { ids, hl } or { near: "name" } or {}.
+function findByName(text) {
+  const n = normName(text);
+  if (EQ_NAMES.has(n)) return { ids: EQ_NAMES.get(n) };
+  // The game adds the Hell level to some names, as in "Pride IV".
+  const m = n.match(/^(.+) ([ivxlc]+|\d+)$/);
+  if (m && EQ_NAMES.has(m[1])) {
+    const ids = EQ_NAMES.get(m[1]).filter(id => EQ_BY_ID.get(id).hell);
+    if (ids.length) return { ids, hl: /\d/.test(m[2]) ? Number(m[2]) : fromRoman(m[2]) };
+  }
+  // Only a small typing mistake gets a suggestion, so undiscovered items are not given away.
+  const limit = n.length >= 8 ? 2 : n.length >= 4 ? 1 : 0;
+  let near = null, nearest = limit + 1;
+  for (const [name, ids] of EQ_NAMES) {
+    const d = Math.abs(name.length - n.length) > limit ? Infinity : editDistance(n, name);
+    if (d < nearest) { nearest = d; near = eqName(ids[0]); }
+  }
+  return near ? { near } : {};
+}
+
+// ---------- Equipment: rendering ----------
+const EQ_STATS = [
+  ["xp", "XP", "%"], ["matter", "MATTER", "%"], ["endergy", "ENDERGY", "%"],
+  ["atkL", "ATK/lv"], ["hpL", "HP/lv"], ["defL", "DEF/lv"], ["lckL", "LCK/lv"],
+  ["atk", "ATK"], ["hp", "HP"], ["def", "DEF"], ["lck", "LCK"],
+  ["atkP", "ATK", "%"], ["hpP", "HP", "%"], ["defP", "DEF", "%"], ["lckP", "LCK", "%"],
+  ["crit", "CRIT", "%"], ["cdmg", "CRIT DMG", "%"], ["mspd", "MSPD", "%"], ["aspd", "ATK SPD", "%"],
+  ["steal", "LIFESTEAL", "%"], ["res", "RES", "%"], ["proj", "PROJ"], ["size", "SIZE", "%"], ["dmg", "DMG", "%"],
+  ["odmg", "OVERALL DMG", "%"], ["ores", "OVERALL RES", "%"], ["event", "EVENT", "%"], ["life", "LIFE", "%"], ["loot", "LOOT", "%"],
+];
+const shortNum = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const statText = stats => EQ_STATS.filter(([k]) => stats[k])
+  .map(([k, label, unit = ""]) => `+${(Math.round(stats[k] * 10) / 10).toLocaleString("en")}${unit} ${label}`).join(", ");
+function ownStatText(own) {
+  const { stats, fixed } = eqStats(own, new Map(gear.items.map(o => [o.id, o])));
+  const t = { ...stats };
+  for (const k in fixed) t[k] = (t[k] || 0) + fixed[k];
+  return statText(t);
+}
+
+function renderGearLists() {
+  $("#eqShop").innerHTML = EQ_SLOTS.map(s => {
+    const shop = EQUIPMENT[s.id].filter(i => i.price);
+    const left = shop.filter(i => !ownsGear(i.id));
+    const have = shop.filter(i => ownsGear(i.id));
+    return `<div class="eq-shop">
+      <label for="eqSel-${s.id}">${s.label}</label>
+      <div class="eq-pick">
+        <select id="eqSel-${s.id}" ${left.length ? "" : "disabled"}>
+          ${left.length ? left.map(i => `<option value="${i.id}">${esc(i.name)} · ${esc(statText(i.stats))} · ${shortNum.format(i.price)}</option>`).join("") : "<option>You own them all</option>"}
+        </select>
+        <button type="button" data-eq="add" data-slot="${s.id}" aria-label="Add ${s.label}" ${left.length ? "" : "disabled"}>Add</button>
+        <button type="button" data-eq="addUpTo" data-slot="${s.id}" aria-label="Add ${s.label} and all cheaper ones" ${left.length ? "" : "disabled"}>Add with all cheaper</button>
+      </div>
+      <div>${have.map(i => `<span class="chip" title="${esc(statText(i.stats))}">${esc(i.name)} <button type="button" class="chip-x" data-eq="remove" data-id="${i.id}" aria-label="Remove ${esc(i.name)}">✕</button></span>`).join("")}</div>
+    </div>`;
+  }).join("");
+
+  const found = gear.items.filter(o => !EQ_BY_ID.get(o.id).price);
+  $("#eqFound").innerHTML = found.map(o => {
+    const item = EQ_BY_ID.get(o.id);
+    const slot = EQ_SLOTS.find(s => s.id === item.slot);
+    const num = (field, label, min, max) => `<label>${label}
+      <input type="number" min="${min}" max="${max}" step="1" value="${o[field]}" data-eq-level="${field}" data-id="${o.id}" aria-label="${label} of ${esc(item.name)}"></label>`;
+    return `<li class="eq-item">
+      <div class="grow"><b>${esc(item.name)}</b> <span class="tag">${slot.label}</span>
+        <div class="muted eq-stats" data-stats="${o.id}">${esc(ownStatText(o))}</div></div>
+      ${isEndDeus(o.id) ? `<label>Version <select data-eq-version data-id="${o.id}" aria-label="Version of ${esc(item.name)}">
+        ${END_DEUS.map(v => `<option value="${v.id}" ${v.id === o.id ? "selected" : ""}>${v.label}</option>`).join("")}</select></label>` : ""}
+      ${item.reality ? num("rl", "Reality", 0, 99) : ""}
+      ${item.hell ? num("hl", "Hell", 1, 100) : ""}
+      <button type="button" class="chip-x" data-eq="remove" data-id="${o.id}" aria-label="Remove ${esc(item.name)}">✕</button>
+    </li>`;
+  }).join("") || `<li class="muted">Nothing here yet.</li>`;
+}
+
+function renderGearSetup() {
+  $("#eqSlots").value = String(gear.elementSlots);
+  $("#eqPremium").checked = gear.premiumSlot;
+  for (const inp of document.querySelectorAll("[data-gear]")) inp.value = gear[inp.dataset.gear];
+  for (const inp of document.querySelectorAll("[data-gear-abs]")) inp.value = gear.abs[inp.dataset.gearAbs];
+  $("#eqAbs").hidden = !settings.absolute;
+  $("#eqAbsOff").hidden = settings.absolute;
+}
+
+const EQ_GOALS = [
+  { id: "xp",      title: "Highest XP gain",      stat: "XP" },
+  { id: "matter",  title: "Highest Matter gain",  stat: "Matter" },
+  { id: "endergy", title: "Highest Endergy gain", stat: "Endergy" },
+];
+const bonusText = n => `+${(Math.round(n * 10) / 10).toLocaleString("en")}%`;
+
+function suggestionHTML(goal, r) {
+  const own = new Map(gear.items.map(o => [o.id, o]));
+  const itemHTML = (label, i) => `<li><span class="eq-slot">${label}</span> ${i
+    ? `<b${r.useful(i) ? ' class="eq-key"' : ""}>${esc(eqName(i.id))}${isEndDeus(i.id) ? ` (${END_DEUS.find(v => v.id === i.id).label})` : ""}${r.useful(i) ? ` <span class="tag def">${goal.stat}</span>` : ""}</b>
+       <div class="muted eq-stats">${esc(own.has(i.id) ? ownStatText(own.get(i.id)) : statText(i.stats))}</div>`
+    : `<span class="muted">Empty: you own nothing for this slot</span>`}</li>`;
+  const t = r.totals;
+  let head, note = "";
+  if (goal.id === "matter") {
+    head = `×${r.total.toFixed(2)}`;
+    note = `Matter bonus ${bonusText((t.matter || 0) + gear.matter)}, and your luck multiplies each drop by ${r.luckMult.toFixed(2)} (max 3).`;
+  } else {
+    head = bonusText(t[goal.id] || 0);
+    if (!t[goal.id]) {
+      note = `None of your items raises ${goal.stat}, so this is just your strongest fighting set.` +
+        (goal.id === "endergy" ? " The Matter shop does not sell any Endergy items. You have to find them." : "");
+    }
+  }
+  return `<div class="plan">
+    <h3>${goal.title}</h3>
+    <div class="plan-head"><b>${head}</b> <span class="muted">${goal.id === "matter" ? "Matter per kill" : `${goal.stat} from equipment`}</span></div>
+    ${note ? `<p class="hint">${note}</p>` : ""}
+    <ul class="eq-set" role="list">
+      ${itemHTML("Matrix", r.set.matrix)}${itemHTML("Core", r.set.core)}${itemHTML("Heart", r.set.heart)}
+      ${r.set.elements.map((e, i) => itemHTML(`Element ${i + 1}`, e)).join("")}
+    </ul>
+  </div>`;
+}
+
+const gearOptions = () => ({
+  slots: gear.elementSlots + (gear.premiumSlot ? 1 : 0),
+  level: gear.level, matter: gear.matter, luck: gear.luck,
+  abs: settings.absolute ? gear.abs : EQ_DEFAULTS.abs,
+});
+function suggestGear() {
+  // Every player starts with the Basic Matrix.
+  const owned = ownsGear("matrix_base") ? gear.items : [...gear.items, newOwn("matrix_base")];
+  const opt = gearOptions();
+  $("#eqResults").innerHTML = EQ_GOALS.map(g => suggestionHTML(g, solveEquipment(g.id, owned, opt))).join("");
+  $("#eqStatus").textContent = "3 sets ready.";
+}
+// The sets on screen no longer match the inputs.
+function gearChanged() {
+  saveGear();
+  if ($("#eqResults").childElementCount) $("#eqStatus").textContent = "Something changed. Get suggestions again.";
+  $("#eqResults").replaceChildren();
+}
+
+// ---------- Equipment: actions ----------
+function addGear(id, rl, hl) {
+  if (isEndDeus(id)) gear.items = gear.items.filter(o => !isEndDeus(o.id));
+  if (!ownsGear(id)) gear.items.push(newOwn(id, rl, hl));
+}
+$("#equipView").addEventListener("click", e => {
+  const btn = e.target.closest("[data-eq]");
+  if (!btn) return;
+  const { eq, slot, id } = btn.dataset;
+  if (eq === "remove") gear.items = gear.items.filter(o => o.id !== id);
+  else {
+    const chosen = EQ_BY_ID.get($(`#eqSel-${slot}`).value);
+    if (!chosen) return;
+    for (const i of EQUIPMENT[slot]) {
+      if (i === chosen || (eq === "addUpTo" && i.price && i.price <= chosen.price)) addGear(i.id);
+    }
+  }
+  gearChanged();
+  renderGearLists();
+  // The clicked button was redrawn: keep the keyboard focus nearby.
+  const next = eq === "remove" ? $("#eqName") : $(`#eqSel-${slot}`);
+  if (eq !== "remove" || EQ_BY_ID.get(id).price === undefined) next.focus({ preventScroll: true });
+  else $(`#eqSel-${EQ_BY_ID.get(id).slot}`).focus({ preventScroll: true });
+});
+
+$("#eqNameForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = $("#eqName");
+  const left = [], errors = [], added = [];
+  for (const text of input.value.split(",").map(s => s.trim()).filter(Boolean)) {
+    const { ids, hl, near } = findByName(text);
+    // A name can be both a found item and a shop item, or two shop items.
+    const found = ids && (ids.find(id => !EQ_BY_ID.get(id).price) ?? (ids.length === 1 ? ids[0] : null));
+    if (found && (ownsGear(found) || (isEndDeus(found) && gear.items.some(o => isEndDeus(o.id))))) {
+      errors.push(`You already added "${eqName(found)}".`);
+    } else if (found) {
+      addGear(found, 0, hl);
+      added.push(eqName(found));
+      continue;
+    } else if (ids) errors.push(`The shop sells more than one "${text}". Pick it from the lists above.`);
+    else errors.push(near ? `No item is called "${text}". Did you mean "${near}"?` : `No item is called "${text}". Type the name as the game shows it.`);
+    left.push(text);
+  }
+  if (!added.length && !errors.length) errors.push("Type the name of an item first.");
+  input.value = left.join(", ");
+  input.setAttribute("aria-invalid", String(errors.length > 0));
+  $("#eqNameError").textContent = errors.join("\n");
+  if (added.length) {
+    gearChanged();
+    renderGearLists();
+    $("#eqStatus").textContent = `Added ${added.join(", ")}.`;
+  }
+  input.focus();
+});
+$("#eqName").addEventListener("input", () => {
+  $("#eqName").removeAttribute("aria-invalid");
+  $("#eqNameError").textContent = "";
+});
+
+$("#equipView").addEventListener("change", e => {
+  const el = e.target, d = el.dataset;
+  if (d.eqLevel) {
+    const own = gear.items.find(o => o.id === d.id);
+    Object.assign(own, newOwn(own.id, ...(d.eqLevel === "rl" ? [el.value, own.hl] : [own.rl, el.value])));
+    el.value = own[d.eqLevel];
+    // One item's level can change another item's stats.
+    for (const s of document.querySelectorAll("[data-stats]")) s.textContent = ownStatText(gear.items.find(o => o.id === s.dataset.stats));
+  } else if ("eqVersion" in d) {
+    gear.items.find(o => o.id === d.id).id = el.value;
+    renderGearLists();
+    $("[data-eq-version]").focus({ preventScroll: true });
+  } else if (d.gear) {
+    gear[d.gear] = d.gear === "level" ? Math.round(clampNum(el.value, 1, 1e9, gear.level)) : clampNum(el.value, 0, 1e6);
+    el.value = gear[d.gear];
+  } else if (d.gearAbs) {
+    // The game caps the Element slots at 50%. Core and Heart have no cap.
+    gear.abs[d.gearAbs] = clampNum(el.value, 0, d.gearAbs.startsWith("e") ? 50 : 1e4);
+    el.value = gear.abs[d.gearAbs];
+  } else if (el.id === "eqSlots") gear.elementSlots = Number(el.value);
+  else if (el.id === "eqPremium") gear.premiumSlot = el.checked;
+  else return; // the shop lists and the name field change nothing until you add an item
+  gearChanged();
+});
+$("#eqSuggest").addEventListener("click", suggestGear);
+
+// ---------- Views ----------
+function showView() {
+  const equip = location.hash === "#equipment";
+  $("#runView").hidden = equip;
+  $("#equipView").hidden = !equip;
+  $("#undoBtn").hidden = $("#libBtn").hidden = equip;
+  for (const a of document.querySelectorAll("header nav a")) {
+    if ((a.hash === "#equipment") === equip) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  if (equip) renderGearSetup();
+}
+window.addEventListener("hashchange", () => { showView(); scrollTo(0, 0); });
+
 // ---------- Start ----------
 if (library) {
   // Lists saved before baseDamage existed used "dmg".
@@ -1349,6 +2176,8 @@ if (!library) library = buildLibrary(ATTACKS, FUSIONS, []).lib;
 reindex();
 sanitizeRun(false);
 render();
+renderGearLists();
+showView();
 </script>
 </body>
 </html>
