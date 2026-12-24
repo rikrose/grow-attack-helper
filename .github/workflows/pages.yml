@@ -1,5 +1,6 @@
 # Publishes index.html to GitHub Pages (https://rikrose.github.io/grow-attack-helper/)
-# every time main changes. Only index.html is published, nothing else from the repository.
+# every time main changes. Only index.html and og-image.png (the link preview image) are
+# published, nothing else from the repository.
 name: Deploy to GitHub Pages
 
 on:
@@ -7,6 +8,7 @@ on:
     branches: [main]
     paths:
       - index.html
+      - og-image.png
       - .github/workflows/pages.yml
   workflow_dispatch: # lets you run it by hand from the Actions tab
 
@@ -33,7 +35,7 @@ jobs:
       - name: Build site folder
         run: |
           mkdir _site
-          cp index.html _site/index.html
+          cp index.html og-image.png _site/
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
