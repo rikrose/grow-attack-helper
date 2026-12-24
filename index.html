@@ -53,7 +53,7 @@
     padding: .6rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line);
   }
   header h1 { font-size: 1.5rem; margin: 0 auto 0 0; }
-  main { max-width: 960px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+  main { max-width: 1280px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
   h2 { font-size: 1.2rem; margin: 0; }
   .sec-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
@@ -209,7 +209,10 @@
   .eq-drops legend { padding: 0; }
   .eq-drops input { width: 100%; margin: 0; accent-color: var(--accent); }
   .eq-drops output { color: var(--muted); }
-  .eq-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: .75rem; align-items: start; }
+  .eq-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
+  /* 4 sets: never 3 in a row with 1 left over */
+  @media (min-width: 640px) { .eq-results { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1200px) { .eq-results { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .eq-results .plan { margin: 0; }
   .eq-set { margin-bottom: 0; }
   .eq-set li + li { border-top: 1px solid var(--line); padding-top: .5rem; }
@@ -311,7 +314,7 @@
     <p class="hint">Your level decides how much luck adds to Matter, and which items win a tie.</p>
     <fieldset class="eq-drops">
       <legend>Finding more items</legend>
-      <p class="hint">EVENT gives you more chances to meet rifts and elites. LOOT raises the drop rate. Move a slider to the right to give up more XP, Matter or Endergy for that stat.</p>
+      <p class="hint">EVENT gives you more chances to meet rifts and elites. LOOT raises the drop rate. Move a slider to the right to give up more XP, Matter or Endergy for that stat. The damage set ignores both sliders.</p>
       <div class="eq-fields">
         <label>EVENT <input type="range" min="0" max="10" step="1" data-gear="event"> <output data-drop-out="event"></output></label>
         <label>LOOT <input type="range" min="0" max="10" step="1" data-gear="loot"> <output data-drop-out="loot"></output></label>
@@ -334,7 +337,7 @@
       <h2 class="grow">Suggested sets</h2>
       <button type="button" id="eqSuggest" class="primary">Get suggestions</button>
     </div>
-    <p class="hint">Each set gives the highest possible gain from the items you added, after your EVENT and LOOT choices. Slots that raise none of these go to the items that make you strongest in a fight.</p>
+    <p class="hint">Each set gives the highest possible gain from the items you added, after your EVENT and LOOT choices. Slots that raise none of these go to the items that make you strongest in a fight. The damage set does not count extra projectiles, because their value depends on your attacks.</p>
     <p id="eqStatus" class="muted" role="status"></p>
     <div id="eqResults" class="eq-results"></div>
   </section>
@@ -1253,7 +1256,7 @@ function eqStats(own, all) {
   return { stats: out, fixed };
 }
 
-// Best sets for one goal ("xp", "matter" or "endergy").
+// Best set for one goal ("xp", "damage", "matter" or "endergy"). "damage" ignores event and loot.
 // owned: [{ id, rl, hl }]. opt: { slots, level, matter, luck, abs: { core, heart, e1, e2 } }
 //   matter / luck: % bonuses from outside equipment (they change how much luck is worth).
 //   event / loot: how much of the highest gain (in %) to give up for each +1% EVENT or LOOT. 0 = only breaks ties.
@@ -1288,7 +1291,8 @@ function solveEquipment(goal, owned, opt) {
   const enemyHit = (20 + 5 * L + 0.005 * L * L) * (L >= 200000 ? 0.55 : L >= 8000 ? 0.85 : 1);
   // EVENT and LOOT count as extra points of the goal stat. A point is a share of the highest gain,
   // so a slider means the same with weak and with strong items.
-  const wEvent = opt.event || 0, wLoot = opt.loot || 0;
+  const isDamage = goal === "damage";
+  const wEvent = isDamage ? 0 : opt.event || 0, wLoot = isDamage ? 0 : opt.loot || 0;
   const top = wEvent || wLoot ? solveEquipment(goal, owned, { ...opt, event: 0, loot: 0 }) : null;
   const topStat = top ? (top.totals[goal] || 0) + (goal === "matter" ? 100 + opt.matter : 0) : 0;
   const point = (topStat || 100) / 100; // with no gain to give up, any size works
@@ -1299,21 +1303,24 @@ function solveEquipment(goal, owned, opt) {
     const luckMult = 1 + Math.min(luck, 2 * enemyGold) / enemyGold;
     return { luckMult, total: (1 + (matter + opt.matter) / 100) * luckMult };
   };
-  const primary = t => (goal === "matter" ? matterGain(t, worth(t)).total : worth(t));
+  const statOf = (t, k) => (10 + (t[k + "L"] || 0) * L + (t[k] || 0)) * (1 + (t[k + "P"] || 0) / 100);
+  const damage = t => {
+    const g = k => t[k] || 0;
+    const crit = Math.min(5 + g("crit"), 100) / 100;
+    return statOf(t, "atk") * (1 + g("dmg") / 100) * (1 + g("odmg") / 100)
+      * Math.min(1 + g("aspd") / 100, 5) * (1 + crit * (1 + g("cdmg") / 100));
+  };
+  const primary = t => (isDamage ? Math.log(damage(t)) : goal === "matter" ? matterGain(t, worth(t)).total : worth(t));
 
   // Tie-breaker: damage per second × how long you live. Projectiles, lifesteal, events and loot
   // only fill slots that nothing else wants, because their value depends on the run.
   const combat = t => {
     const g = k => t[k] || 0;
-    const stat = k => (10 + g(k + "L") * L + g(k)) * (1 + g(k + "P") / 100);
-    const crit = Math.min(5 + g("crit"), 100) / 100;
-    const dps = stat("atk") * (1 + g("dmg") / 100) * (1 + g("odmg") / 100)
-      * Math.min(1 + g("aspd") / 100, 5) * (1 + crit * (1 + g("cdmg") / 100));
     const hit = enemyHit * (1 - Math.min(g("ores"), 90) / 100) * (1 - Math.min(g("res"), 90) / 100);
-    const life = stat("hp") * (1 + g("life") / 100) / (hit - Math.min(stat("def"), hit * 0.75));
+    const life = statOf(t, "hp") * (1 + g("life") / 100) / (hit - Math.min(statOf(t, "def"), hit * 0.75));
     const extras = 3 * g("proj") + 2 * g("event") + 2 * g("loot") + g("steal") + g("size") / 10 + g("mspd") / 10
       + Math.log1p(g("lck")) / 10 + g("lckP") / 100 + (g("xp") + g("matter") + g("endergy")) / 10;
-    return Math.log(dps) + Math.log(life) + 1e-5 * extras;
+    return Math.log(damage(t)) + Math.log(life) + 1e-5 * extras;
   };
 
   // set: { matrix, core, heart, elements: [item | null per slot] }
@@ -1327,8 +1334,9 @@ function solveEquipment(goal, owned, opt) {
   };
 
   // Step 1: the highest possible gain. Exact: for the Elements, keep every total that is not beaten
-  // in all of the stats that matter for this goal.
-  const dims = goal === "matter" ? ["matter", "lck", "lckP"] : [goal];
+  // in all of the stats that matter for this goal. Damage multiplies too many stats for this: see below.
+  const dims = isDamage ? ["atk", "atkP", "atkL", "dmg", "odmg", "aspd", "crit", "cdmg"]
+    : goal === "matter" ? ["matter", "lck", "lckP"] : [goal];
   const raisesGoal = i => dims.some(k => i.stats[k]);
   const useful = i => raisesGoal(i) || worth(i.stats) > 0;
   const special = elemFactor.map((f, i) => (f > 1 ? i : -1)).filter(i => i >= 0);
@@ -1339,7 +1347,7 @@ function solveEquipment(goal, owned, opt) {
     for (let i = list.length; i--;) if (n.v.every((x, d) => x >= list[i].v[d])) list.splice(i, 1);
     list.push(n);
   };
-  for (const e of of("element").filter(useful)) {
+  for (const e of isDamage ? [] : of("element").filter(useful)) {
     const next = new Map([...states].map(([k, l]) => [k, [...l]]));
     const place = (key, list, slot, f) => {
       if (!next.has(key)) next.set(key, []);
@@ -1376,7 +1384,7 @@ function solveEquipment(goal, owned, opt) {
   // Step 2: without giving up any gain, swap in whatever makes the set stronger in a fight.
   // One swap at a time can get stuck, so start from several sets that tie for the best gain,
   // and also from sets that lean towards one kind of stat.
-  const target = bestGain - 1e-9;
+  let target = isDamage ? -Infinity : bestGain - 1e-9;
   const climb = (set, score) => {
     let power = score(totals(set));
     for (let round = 0; round < 200; round++) {
@@ -1400,6 +1408,40 @@ function solveEquipment(goal, owned, opt) {
     }
     return { set, power };
   };
+  // Two swaps at once, for stats that can trade places.
+  const climbPairs = (set, power, score) => {
+    for (let round = 0; round < 5; round++) {
+      const rest = [null, ...of("element").filter(e => !set.elements.includes(e))];
+      let better = null;
+      for (let i = 0; i < opt.slots; i++) for (let j = i + 1; j < opt.slots; j++) {
+        if (![i, j].some(k => set.elements[k] && useful(set.elements[k]))) continue;
+        const base = totals({ ...set, elements: set.elements.with(i, null).with(j, null) });
+        for (const x of rest) {
+          const withX = { ...base };
+          if (x) sum(withX, adds(x, elemFactor[i]));
+          for (const y of rest) {
+            if (x === y) continue;
+            const t = { ...withX };
+            if (y) sum(t, adds(y, elemFactor[j]));
+            if (primary(t) < target) continue;
+            const p = score(t);
+            if (p > (better?.power ?? power) + 1e-12) better = { i, j, x, y, power: p };
+          }
+        }
+      }
+      if (!better) break;
+      ({ set, power } = climb({ ...set, elements: set.elements.with(better.i, better.x).with(better.j, better.y) }, score));
+    }
+    return { set, power };
+  };
+  // Damage: search from every Core, because the best Core depends on the Elements and the other way round.
+  if (isDamage) {
+    const found = [null, ...of("core")].map(core => climb({ ...starts[0], core }, primary));
+    const best = found.reduce((a, b) => (b.power > a.power ? b : a));
+    const top = climbPairs(best.set, best.power, primary);
+    target = top.power - 1e-9;
+    starts = [top.set];
+  }
   // Other things to aim for first: each leads the search to a different starting point.
   const leans = [["atk", "atkP", "dmg"], ["hp", "hpP", "life"], ["def", "defP", "res"], ["aspd", "crit", "cdmg"]]
     .map(keys => t => combat(t) + keys.reduce((n, k) => n + Math.log1p(t[k] || 0), 0));
@@ -1409,31 +1451,15 @@ function solveEquipment(goal, owned, opt) {
   for (const lean of leans) tries.push(climb(climb(first[0], lean).set, combat));
   let { set, power } = tries.reduce((a, b) => (b.power > a.power ? b : a));
   // Matter: luck and Matter % can trade places, which may take two swaps at once.
-  for (let round = 0; goal === "matter" && round < 5; round++) {
-    const rest = of("element").filter(e => !set.elements.includes(e));
-    let better = null;
-    for (let i = 0; i < opt.slots; i++) for (let j = i + 1; j < opt.slots; j++) {
-      if (![i, j].some(k => set.elements[k] && useful(set.elements[k]))) continue;
-      const base = totals({ ...set, elements: set.elements.with(i, null).with(j, null) });
-      for (const x of rest) {
-        const withX = { ...base };
-        sum(withX, adds(x, elemFactor[i]));
-        for (const y of rest) {
-          if (x === y) continue;
-          const t = { ...withX };
-          sum(t, adds(y, elemFactor[j]));
-          if (primary(t) < target) continue;
-          const p = combat(t);
-          if (p > (better?.power ?? power) + 1e-12) better = { i, j, x, y, power: p };
-        }
-      }
-    }
-    if (!better) break;
-    ({ set, power } = climb({ ...set, elements: set.elements.with(better.i, better.x).with(better.j, better.y) }, combat));
-  }
+  if (goal === "matter") ({ set, power } = climbPairs(set, power, combat));
 
   // Show what helps the goal first. Slots with the same Absolute bonus can trade places freely.
-  const helps = e => (e ? dims.reduce((s, k) => s + (e.stats[k] ? 1e6 : 0), 0) + worth(e.stats) : -1);
+  // An item adds damage if the set hits less hard without it. (Crit and attack speed have a cap.)
+  const damageOf = i => primary(totals(set)) - primary(totals({
+    matrix: set.matrix === i ? null : set.matrix, core: set.core === i ? null : set.core, heart: set.heart === i ? null : set.heart,
+    elements: set.elements.map(e => (e === i ? null : e)),
+  }));
+  const helps = e => (e ? isDamage ? damageOf(e) : dims.reduce((s, k) => s + (e.stats[k] ? 1e6 : 0), 0) + worth(e.stats) : -1);
   const order = [...set.elements.keys()].filter(i => !special.includes(i));
   const sorted = order.map(i => set.elements[i]).sort((a, b) => helps(b) - helps(a));
   const elements = [...set.elements];
@@ -1441,8 +1467,9 @@ function solveEquipment(goal, owned, opt) {
   set = { ...set, elements };
 
   const t = totals(set);
-  const gain = goal === "matter" ? matterGain(t).total : t[goal] || 0;
-  return { goal, set, totals: t, gain, topGain: top ? top.gain : gain, power, ...matterGain(t), useful: i => raisesGoal(i) || (goal === "matter" && !!i.stats.lckL) };
+  // Damage is shown against wearing only the Basic Matrix.
+  const gain = isDamage ? damage(t) / damage({ ...passive, atkL: (passive.atkL || 0) + 1 }) : goal === "matter" ? matterGain(t).total : t[goal] || 0;
+  return { goal, set, totals: t, gain, topGain: top ? top.gain : gain, power, ...matterGain(t), useful: i => isDamage ? damageOf(i) > 1e-9 : raisesGoal(i) || (goal === "matter" && !!i.stats.lckL) };
 }
 
 // ---------- Rendering ----------
@@ -2064,6 +2091,7 @@ function renderGearSetup() {
 
 const EQ_GOALS = [
   { id: "xp",      title: "Highest XP gain",      stat: "XP" },
+  { id: "damage",  title: "Highest damage",       stat: "DMG" },
   { id: "matter",  title: "Highest Matter gain",  stat: "Matter" },
   { id: "endergy", title: "Highest Endergy gain", stat: "Endergy" },
 ];
@@ -2071,14 +2099,17 @@ const bonusText = n => `+${(Math.round(n * 10) / 10).toLocaleString("en")}%`;
 
 function suggestionHTML(goal, r) {
   const own = new Map(gear.items.map(o => [o.id, o]));
-  const tagsOf = i => [r.useful(i) && goal.stat, gear.event && i.stats.event && "EVENT", gear.loot && i.stats.loot && "LOOT"].filter(Boolean);
+  const isDamage = goal.id === "damage"; // ignores the EVENT and LOOT sliders
+  const tagsOf = i => [r.useful(i) && goal.stat, !isDamage && gear.event && i.stats.event && "EVENT", !isDamage && gear.loot && i.stats.loot && "LOOT"].filter(Boolean);
   const itemHTML = (label, i) => `<li><span class="eq-slot">${label}</span> ${i
     ? `<b${tagsOf(i).length ? ' class="eq-key"' : ""}>${esc(eqName(i.id))}${isEndDeus(i.id) ? ` (${END_DEUS.find(v => v.id === i.id).label})` : ""}${tagsOf(i).map(tag => ` <span class="tag def">${tag}</span>`).join("")}</b>
        <div class="muted eq-stats">${esc(own.has(i.id) ? ownStatText(own.get(i.id)) : statText(i.stats))}</div>`
     : `<span class="muted">Empty: you own nothing for this slot</span>`}</li>`;
   const t = r.totals;
   let head, note = "";
-  if (goal.id === "matter") {
+  if (isDamage) {
+    head = `×${r.gain.toLocaleString("en", r.gain < 1000 ? { maximumFractionDigits: 2 } : { notation: "compact", maximumSignificantDigits: 3 })}`;
+  } else if (goal.id === "matter") {
     head = `×${r.total.toFixed(2)}`;
     note = `Matter bonus ${bonusText((t.matter || 0) + gear.matter)}, and your luck multiplies each drop by ${r.luckMult.toFixed(2)} (max 3).`;
   } else {
@@ -2094,9 +2125,9 @@ function suggestionHTML(goal, r) {
     (lost >= 0.05 ? ` This gives up ${lost.toFixed(1)}% of the highest possible gain (${topText}).` : "");
   return `<div class="plan">
     <h3>${lost >= 0.05 ? `${goal.stat} gain with more drops` : goal.title}</h3>
-    <div class="plan-head"><b>${head}</b> <span class="muted">${goal.id === "matter" ? "Matter per kill" : `${goal.stat} from equipment`}</span></div>
+    <div class="plan-head"><b>${head}</b> <span class="muted">${isDamage ? "vs. only the Basic Matrix" : goal.id === "matter" ? "Matter per kill" : `${goal.stat} from equipment`}</span></div>
     ${note ? `<p class="hint">${note}</p>` : ""}
-    <p class="hint">${drops}</p>
+    ${isDamage ? "" : `<p class="hint">${drops}</p>`}
     <ul class="eq-set" role="list">
       ${itemHTML("Matrix", r.set.matrix)}${itemHTML("Core", r.set.core)}${itemHTML("Heart", r.set.heart)}
       ${r.set.elements.map((e, i) => itemHTML(`Element ${i + 1}`, e)).join("")}
@@ -2114,7 +2145,7 @@ function suggestGear() {
   const owned = ownsGear("matrix_base") ? gear.items : [...gear.items, newOwn("matrix_base")];
   const opt = gearOptions();
   $("#eqResults").innerHTML = EQ_GOALS.map(g => suggestionHTML(g, solveEquipment(g.id, owned, opt))).join("");
-  $("#eqStatus").textContent = "3 sets ready.";
+  $("#eqStatus").textContent = `${EQ_GOALS.length} sets ready.`;
 }
 // The sets on screen no longer match the inputs.
 function gearChanged() {

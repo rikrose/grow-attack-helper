@@ -66,13 +66,16 @@ Open **Equipment** at the top of the page.
 3. Fill in **Your setup**: your Element slots and the level you usually reach.
 4. To find more items, move the **EVENT** and **LOOT** sliders. Each step gives up about 1% of
    the gain for each +1% of that stat. At 0, they only break ties.
-5. Click **Get suggestions**. You get three sets: highest XP, highest Matter and highest Endergy.
+5. Click **Get suggestions**. You get four sets: highest XP, highest damage, highest
+   Matter and highest Endergy.
 
 Good to know:
 
 - The sets use only the items you added.
 - Luck raises Matter, up to three times the normal amount. For this, the page assumes ordinary
   enemies at your own level.
+- The damage set ignores the EVENT and LOOT sliders. It uses your level and does not count extra
+  projectiles.
 - The Matter shop sells no items that raise Endergy.
 - Slots that cannot raise the gain go to the items that make you strongest in a fight. This does
   not count extra projectiles or lifesteal. Events and loot count only if you move their sliders.
