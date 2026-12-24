@@ -40,6 +40,7 @@
     --star: light-dark(#b7791f, #ffd166);
     --radius: 10px;
   }
+  html { scrollbar-gutter: stable; } /* pages with and without a scrollbar keep the same width */
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
@@ -221,8 +222,6 @@
     <a href="#run">Run</a>
     <a href="#equipment">Equipment</a>
   </nav>
-  <button id="undoBtn" type="button" title="Undo last action">Undo</button>
-  <button id="libBtn" type="button">Attacks</button>
   <button id="settingsBtn" type="button">Settings</button>
 </header>
 
@@ -230,6 +229,7 @@
   <section aria-labelledby="slotsTitle">
     <div class="sec-head">
       <h2 id="slotsTitle" class="grow">Your slots</h2>
+      <button id="undoBtn" type="button" title="Undo last action">Undo</button>
       <button id="newRunBtn" type="button">New run</button>
     </div>
     <div class="stats">
@@ -424,6 +424,11 @@
       </select>
     </div>
     <p class="hint">Area attacks hit several enemies at once, so the app ranks point attacks lower by this amount. Totals shown are always full damage.</p>
+  </fieldset>
+  <fieldset>
+    <legend>Attack list</legend>
+    <div class="row"><button id="libBtn" type="button">Edit attacks</button></div>
+    <p class="hint">Change the damage values and fusion recipes the planner uses.</p>
   </fieldset>
   <div class="buttons"><button type="button" class="primary" data-close>Done</button></div>
 </dialog>
@@ -2167,7 +2172,6 @@ function showView() {
   const equip = location.hash === "#equipment";
   $("#runView").hidden = equip;
   $("#equipView").hidden = !equip;
-  $("#undoBtn").hidden = $("#libBtn").hidden = equip;
   for (const a of document.querySelectorAll("header nav a")) {
     if ((a.hash === "#equipment") === equip) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
