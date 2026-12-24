@@ -64,7 +64,9 @@ Open **Equipment** at the top of the page.
 2. Type the name of each item that you find during runs. English and Spanish names work.
    If the game shows higher stats for an item, set its Reality or Hell level.
 3. Fill in **Your setup**: your Element slots and the level you usually reach.
-4. Click **Get suggestions**. You get three sets: highest XP, highest Matter and highest Endergy.
+4. To find more items, move the **EVENT** and **LOOT** sliders. Each step gives up about 1% of
+   the gain for each +1% of that stat. At 0, they only break ties.
+5. Click **Get suggestions**. You get three sets: highest XP, highest Matter and highest Endergy.
 
 Good to know:
 
@@ -73,7 +75,7 @@ Good to know:
   enemies at your own level.
 - The Matter shop sells no items that raise Endergy.
 - Slots that cannot raise the gain go to the items that make you strongest in a fight. This does
-  not count extra projectiles, lifesteal, events or loot.
+  not count extra projectiles or lifesteal. Events and loot count only if you move their sliders.
 
 ## What it covers
 

@@ -205,10 +205,15 @@
   .eq-stats { font-size: .82rem; }
   .eq-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; align-items: end; }
   .eq-fields label { display: grid; gap: .25rem; font-size: .88rem; }
+  .eq-drops { border: none; padding: 0; margin: 1rem 0; }
+  .eq-drops legend { padding: 0; }
+  .eq-drops input { width: 100%; margin: 0; accent-color: var(--accent); }
+  .eq-drops output { color: var(--muted); }
   .eq-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: .75rem; align-items: start; }
   .eq-results .plan { margin: 0; }
   .eq-set { margin-bottom: 0; }
-  .eq-slot { display: block; font-size: .75rem; color: var(--muted); }
+  .eq-set li + li { border-top: 1px solid var(--line); padding-top: .5rem; }
+  .eq-slot { display: block; font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
   .eq-key { color: var(--good); }
 </style>
 </head>
@@ -304,6 +309,14 @@
     </div>
     <p class="eq-check"><label><input type="checkbox" id="eqPremium"> Premium element slot (+1, paid)</label></p>
     <p class="hint">Your level decides how much luck adds to Matter, and which items win a tie.</p>
+    <fieldset class="eq-drops">
+      <legend>Finding more items</legend>
+      <p class="hint">EVENT gives you more chances to meet rifts and elites. LOOT raises the drop rate. Move a slider to the right to give up more XP, Matter or Endergy for that stat.</p>
+      <div class="eq-fields">
+        <label>EVENT <input type="range" min="0" max="10" step="1" data-gear="event"> <output data-drop-out="event"></output></label>
+        <label>LOOT <input type="range" min="0" max="10" step="1" data-gear="loot"> <output data-drop-out="loot"></output></label>
+      </div>
+    </fieldset>
     <fieldset id="eqAbs">
       <legend>Absolute equipment bonus %</legend>
       <div class="eq-fields">
@@ -321,7 +334,7 @@
       <h2 class="grow">Suggested sets</h2>
       <button type="button" id="eqSuggest" class="primary">Get suggestions</button>
     </div>
-    <p class="hint">Each set gives the highest possible gain from the items you added. Slots that cannot raise it go to the items that make you strongest in a fight.</p>
+    <p class="hint">Each set gives the highest possible gain from the items you added, after your EVENT and LOOT choices. Slots that raise none of these go to the items that make you strongest in a fight.</p>
     <p id="eqStatus" class="muted" role="status"></p>
     <div id="eqResults" class="eq-results"></div>
   </section>
@@ -1243,6 +1256,7 @@ function eqStats(own, all) {
 // Best sets for one goal ("xp", "matter" or "endergy").
 // owned: [{ id, rl, hl }]. opt: { slots, level, matter, luck, abs: { core, heart, e1, e2 } }
 //   matter / luck: % bonuses from outside equipment (they change how much luck is worth).
+//   event / loot: how much of the highest gain (in %) to give up for each +1% EVENT or LOOT. 0 = only breaks ties.
 function solveEquipment(goal, owned, opt) {
   const all = new Map(owned.map(o => [o.id, o]));
   const items = owned.map(o => ({ id: o.id, slot: EQ_BY_ID.get(o.id).slot, ...eqStats(o, all) }));
@@ -1272,12 +1286,20 @@ function solveEquipment(goal, owned, opt) {
   // An ordinary enemy at the player's level, used to weigh luck and defence.
   const enemyGold = 18 + 2 * L + 2.5 * Math.sqrt(L);
   const enemyHit = (20 + 5 * L + 0.005 * L * L) * (L >= 200000 ? 0.55 : L >= 8000 ? 0.85 : 1);
-  const matterGain = t => {
+  // EVENT and LOOT count as extra points of the goal stat. A point is a share of the highest gain,
+  // so a slider means the same with weak and with strong items.
+  const wEvent = opt.event || 0, wLoot = opt.loot || 0;
+  const top = wEvent || wLoot ? solveEquipment(goal, owned, { ...opt, event: 0, loot: 0 }) : null;
+  const topStat = top ? (top.totals[goal] || 0) + (goal === "matter" ? 100 + opt.matter : 0) : 0;
+  const point = (topStat || 100) / 100; // with no gain to give up, any size works
+  const worth = s => (s[goal] || 0) + point * (wEvent * (s.event || 0) + wLoot * (s.loot || 0));
+
+  const matterGain = (t, matter = t.matter || 0) => {
     const luck = (10 + (t.lckL || 0) * L + (t.lck || 0)) * (1 + ((t.lckP || 0) + opt.luck) / 100);
     const luckMult = 1 + Math.min(luck, 2 * enemyGold) / enemyGold;
-    return { luckMult, total: (1 + ((t.matter || 0) + opt.matter) / 100) * luckMult };
+    return { luckMult, total: (1 + (matter + opt.matter) / 100) * luckMult };
   };
-  const primary = t => (goal === "matter" ? matterGain(t).total : t[goal] || 0);
+  const primary = t => (goal === "matter" ? matterGain(t, worth(t)).total : worth(t));
 
   // Tie-breaker: damage per second × how long you live. Projectiles, lifesteal, events and loot
   // only fill slots that nothing else wants, because their value depends on the run.
@@ -1307,7 +1329,8 @@ function solveEquipment(goal, owned, opt) {
   // Step 1: the highest possible gain. Exact: for the Elements, keep every total that is not beaten
   // in all of the stats that matter for this goal.
   const dims = goal === "matter" ? ["matter", "lck", "lckP"] : [goal];
-  const useful = i => dims.some(k => i.stats[k]);
+  const raisesGoal = i => dims.some(k => i.stats[k]);
+  const useful = i => raisesGoal(i) || worth(i.stats) > 0;
   const special = elemFactor.map((f, i) => (f > 1 ? i : -1)).filter(i => i >= 0);
   const plainSlots = opt.slots - special.length;
   let states = new Map([["0|0", [{ v: dims.map(() => 0), used: null }]]]); // "special slots used (bits)|plain slots used"
@@ -1321,7 +1344,7 @@ function solveEquipment(goal, owned, opt) {
     const place = (key, list, slot, f) => {
       if (!next.has(key)) next.set(key, []);
       const a = adds(e, f);
-      for (const s of list) keep(next.get(key), { v: s.v.map((x, d) => x + (a[dims[d]] || 0)), used: { e, slot, prev: s.used } });
+      for (const s of list) keep(next.get(key), { v: s.v.map((x, d) => x + (dims[d] === goal ? worth(a) : a[dims[d]] || 0)), used: { e, slot, prev: s.used } });
     };
     for (const [key, list] of states) {
       const [bits, n] = key.split("|").map(Number);
@@ -1332,7 +1355,7 @@ function solveEquipment(goal, owned, opt) {
   }
   const byGoal = slot => {
     const f = 1 + (abs[slot] || 0) / 100;
-    return of(slot).reduce((b, i) => (!b || (adds(i, f)[goal] || 0) > (adds(b, f)[goal] || 0) ? i : b), null);
+    return of(slot).reduce((b, i) => (!b || worth(adds(i, f)) > worth(adds(b, f)) ? i : b), null);
   };
   let bestGain = -1, starts = [];
   const matrices = goal === "matter" ? of("matrix") : of("matrix").slice(0, 1);
@@ -1410,7 +1433,7 @@ function solveEquipment(goal, owned, opt) {
   }
 
   // Show what helps the goal first. Slots with the same Absolute bonus can trade places freely.
-  const helps = e => (e ? dims.reduce((s, k) => s + (e.stats[k] ? 1e6 : 0), 0) + (e.stats[goal] || 0) : -1);
+  const helps = e => (e ? dims.reduce((s, k) => s + (e.stats[k] ? 1e6 : 0), 0) + worth(e.stats) : -1);
   const order = [...set.elements.keys()].filter(i => !special.includes(i));
   const sorted = order.map(i => set.elements[i]).sort((a, b) => helps(b) - helps(a));
   const elements = [...set.elements];
@@ -1418,7 +1441,8 @@ function solveEquipment(goal, owned, opt) {
   set = { ...set, elements };
 
   const t = totals(set);
-  return { goal, set, totals: t, gain: primary(t), power, ...matterGain(t), useful: i => useful(i) || (goal === "matter" && !!i.stats.lckL) };
+  const gain = goal === "matter" ? matterGain(t).total : t[goal] || 0;
+  return { goal, set, totals: t, gain, topGain: top ? top.gain : gain, power, ...matterGain(t), useful: i => raisesGoal(i) || (goal === "matter" && !!i.stats.lckL) };
 }
 
 // ---------- Rendering ----------
@@ -1900,7 +1924,7 @@ $("#libSave").addEventListener("click", () => {
 // ---------- Equipment: state ----------
 // items: [{ id, rl, hl }]: owned items with their Reality and Hell levels.
 const EQ_DEFAULTS = {
-  items: [], elementSlots: 7, premiumSlot: false, level: 10000, matter: 0, luck: 0,
+  items: [], elementSlots: 7, premiumSlot: false, level: 10000, matter: 0, luck: 0, event: 0, loot: 0,
   abs: { core: 0, heart: 0, e1: 0, e2: 0 },
 };
 const clampNum = (v, min, max, fallback = min) => {
@@ -1911,6 +1935,7 @@ const newOwn = (id, rl = 0, hl = 1) => ({ id, rl: Math.round(clampNum(rl, 0, 99)
 let gear = (() => {
   const s = Object.assign(structuredClone(EQ_DEFAULTS), load(KEYS.equipment, {}));
   s.abs = { ...EQ_DEFAULTS.abs, ...s.abs };
+  for (const k of ["event", "loot"]) s[k] = Math.round(clampNum(s[k], 0, 10));
   const seen = new Set();
   s.items = (Array.isArray(s.items) ? s.items : [])
     .filter(o => o && EQ_BY_ID.has(o.id) && !seen.has(o.id) && seen.add(o.id))
@@ -2019,10 +2044,19 @@ function renderGearLists() {
   }).join("") || `<li class="muted">Nothing here yet.</li>`;
 }
 
+// The text next to the EVENT and LOOT sliders, also while you drag them.
+function renderDropWeights() {
+  for (const out of document.querySelectorAll("[data-drop-out]")) {
+    const key = out.dataset.dropOut, inp = $(`[data-gear="${key}"]`), n = Number(inp.value);
+    out.textContent = n ? `Give up about ${n}% of the gain for each +1%` : "Off: only breaks ties";
+    inp.setAttribute("aria-valuetext", out.textContent);
+  }
+}
 function renderGearSetup() {
   $("#eqSlots").value = String(gear.elementSlots);
   $("#eqPremium").checked = gear.premiumSlot;
   for (const inp of document.querySelectorAll("[data-gear]")) inp.value = gear[inp.dataset.gear];
+  renderDropWeights();
   for (const inp of document.querySelectorAll("[data-gear-abs]")) inp.value = gear.abs[inp.dataset.gearAbs];
   $("#eqAbs").hidden = !settings.absolute;
   $("#eqAbsOff").hidden = settings.absolute;
@@ -2037,8 +2071,9 @@ const bonusText = n => `+${(Math.round(n * 10) / 10).toLocaleString("en")}%`;
 
 function suggestionHTML(goal, r) {
   const own = new Map(gear.items.map(o => [o.id, o]));
+  const tagsOf = i => [r.useful(i) && goal.stat, gear.event && i.stats.event && "EVENT", gear.loot && i.stats.loot && "LOOT"].filter(Boolean);
   const itemHTML = (label, i) => `<li><span class="eq-slot">${label}</span> ${i
-    ? `<b${r.useful(i) ? ' class="eq-key"' : ""}>${esc(eqName(i.id))}${isEndDeus(i.id) ? ` (${END_DEUS.find(v => v.id === i.id).label})` : ""}${r.useful(i) ? ` <span class="tag def">${goal.stat}</span>` : ""}</b>
+    ? `<b${tagsOf(i).length ? ' class="eq-key"' : ""}>${esc(eqName(i.id))}${isEndDeus(i.id) ? ` (${END_DEUS.find(v => v.id === i.id).label})` : ""}${tagsOf(i).map(tag => ` <span class="tag def">${tag}</span>`).join("")}</b>
        <div class="muted eq-stats">${esc(own.has(i.id) ? ownStatText(own.get(i.id)) : statText(i.stats))}</div>`
     : `<span class="muted">Empty: you own nothing for this slot</span>`}</li>`;
   const t = r.totals;
@@ -2049,14 +2084,19 @@ function suggestionHTML(goal, r) {
   } else {
     head = bonusText(t[goal.id] || 0);
     if (!t[goal.id]) {
-      note = `None of your items raises ${goal.stat}, so this is just your strongest fighting set.` +
+      note = `None of your items raises ${goal.stat}, so this is just ${gear.event || gear.loot ? "the best set for your EVENT and LOOT choices" : "your strongest fighting set"}.` +
         (goal.id === "endergy" ? " The Matter shop does not sell any Endergy items. You have to find them." : "");
     }
   }
+  const lost = r.topGain > 0 ? (1 - r.gain / r.topGain) * 100 : 0;
+  const topText = goal.id === "matter" ? `×${r.topGain.toFixed(2)}` : bonusText(r.topGain);
+  const drops = `EVENT ${bonusText(t.event || 0)}, LOOT ${bonusText(t.loot || 0)}.` +
+    (lost >= 0.05 ? ` This gives up ${lost.toFixed(1)}% of the highest possible gain (${topText}).` : "");
   return `<div class="plan">
-    <h3>${goal.title}</h3>
+    <h3>${lost >= 0.05 ? `${goal.stat} gain with more drops` : goal.title}</h3>
     <div class="plan-head"><b>${head}</b> <span class="muted">${goal.id === "matter" ? "Matter per kill" : `${goal.stat} from equipment`}</span></div>
     ${note ? `<p class="hint">${note}</p>` : ""}
+    <p class="hint">${drops}</p>
     <ul class="eq-set" role="list">
       ${itemHTML("Matrix", r.set.matrix)}${itemHTML("Core", r.set.core)}${itemHTML("Heart", r.set.heart)}
       ${r.set.elements.map((e, i) => itemHTML(`Element ${i + 1}`, e)).join("")}
@@ -2066,7 +2106,7 @@ function suggestionHTML(goal, r) {
 
 const gearOptions = () => ({
   slots: gear.elementSlots + (gear.premiumSlot ? 1 : 0),
-  level: gear.level, matter: gear.matter, luck: gear.luck,
+  level: gear.level, matter: gear.matter, luck: gear.luck, event: gear.event, loot: gear.loot,
   abs: settings.absolute ? gear.abs : EQ_DEFAULTS.abs,
 });
 function suggestGear() {
@@ -2157,6 +2197,7 @@ $("#equipView").addEventListener("change", e => {
   } else if (d.gear) {
     gear[d.gear] = d.gear === "level" ? Math.round(clampNum(el.value, 1, 1e9, gear.level)) : clampNum(el.value, 0, 1e6);
     el.value = gear[d.gear];
+    renderDropWeights();
   } else if (d.gearAbs) {
     // The game caps the Element slots at 50%. Core and Heart have no cap.
     gear.abs[d.gearAbs] = clampNum(el.value, 0, d.gearAbs.startsWith("e") ? 50 : 1e4);
@@ -2166,6 +2207,7 @@ $("#equipView").addEventListener("change", e => {
   else return; // the shop lists and the name field change nothing until you add an item
   gearChanged();
 });
+$("#equipView").addEventListener("input", e => { if (e.target.type === "range") renderDropWeights(); });
 $("#eqSuggest").addEventListener("click", suggestGear);
 
 // ---------- Views ----------
